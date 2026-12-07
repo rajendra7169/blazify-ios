@@ -111,7 +111,7 @@ struct TogetherView: View {
             } else {
                 Circle().fill(colour).frame(width: 9, height: 9)
             }
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.blaze(13, .semibold))
                 .foregroundStyle(palette.onSurface)
                 .lineLimit(1)
@@ -130,9 +130,9 @@ struct TogetherView: View {
             VStack(alignment: .leading, spacing: 14) {
                 modeSwitch
 
-                Text(joinMode
+                Text(LocalizedStringKey(joinMode
                      ? "Ask the host for their code, or paste the invite link they sent."
-                     : "You pick the music. You get a code, a link and a QR code to share.")
+                     : "You pick the music. You get a code, a link and a QR code to share."))
                     .font(.blaze(12.5))
                     .foregroundStyle(palette.onSurfaceVariant)
 
@@ -211,7 +211,7 @@ struct TogetherView: View {
                         } else {
                             Image(systemName: joinMode ? "arrow.right.circle" : "plus")
                         }
-                        Text(joinMode ? "Join room" : "Start a room")
+                        Text(LocalizedStringKey(joinMode ? "Join room" : "Start a room"))
                     }
                     .font(.blaze(16, .semibold))
                     .foregroundStyle(palette.onAccent)
@@ -241,7 +241,7 @@ struct TogetherView: View {
 
     private func segment(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.blaze(15, .semibold))
                 .foregroundStyle(selected ? palette.onAccent : palette.onSurfaceVariant)
                 .frame(maxWidth: .infinity)
@@ -287,10 +287,10 @@ struct TogetherView: View {
                 .background(palette.accent.opacity(0.14))
                 .clipShape(Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.blaze(15, .semibold))
                     .foregroundStyle(palette.onSurface)
-                Text(text)
+                Text(LocalizedStringKey(text))
                     .font(.blaze(12.5))
                     .foregroundStyle(palette.onSurfaceVariant)
                     .fixedSize(horizontal: false, vertical: true)
@@ -307,7 +307,7 @@ struct TogetherView: View {
                     .font(.blaze(13, .semibold))
                     .foregroundStyle(palette.onAccent.opacity(0.85))
                 Spacer()
-                Label(lt.isHost ? "You are the host" : "You are a guest",
+                Label(LocalizedStringKey(lt.isHost ? "You are the host" : "You are a guest"),
                       systemImage: lt.isHost ? "crown.fill" : "person.fill")
                     .font(.blaze(12, .semibold))
                     .foregroundStyle(palette.onAccent)
@@ -338,7 +338,7 @@ struct TogetherView: View {
             HStack(spacing: 8) {
                 glassAction(copied ? "Copied" : "Copy code", copied ? "checkmark" : "doc.on.doc") { copyCode() }
                 glassAction("Share", "square.and.arrow.up") {
-                    share("Listen with me on Blazify. Room \(lt.roomCode): \(ListenTogether.inviteLink(lt.roomCode))")
+                    share(String(localized: "Listen with me on Blazify. Room \(lt.roomCode): \(ListenTogether.inviteLink(lt.roomCode))"))
                 }
                 glassAction("QR code", "qrcode") { showQR = true }
             }
@@ -352,7 +352,7 @@ struct TogetherView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 17, weight: .semibold))
-                Text(title).font(.blaze(12, .semibold)).lineLimit(1)
+                Text(LocalizedStringKey(title)).font(.blaze(12, .semibold)).lineLimit(1)
             }
             .foregroundStyle(palette.onAccent)
             .frame(maxWidth: .infinity)
@@ -417,8 +417,8 @@ struct TogetherView: View {
                             Text("Nothing playing yet")
                                 .font(.blaze(15, .medium))
                                 .foregroundStyle(palette.onSurface)
-                            Text(lt.isHost ? "Play any song and everyone in the room hears it."
-                                           : "The host hasn't picked a song yet.")
+                            Text(LocalizedStringKey(lt.isHost ? "Play any song and everyone in the room hears it."
+                                           : "The host hasn't picked a song yet."))
                                 .font(.blaze(12.5))
                                 .foregroundStyle(palette.onSurfaceVariant)
                         }
@@ -576,7 +576,7 @@ struct TogetherView: View {
     private func field(icon: String, placeholder: String, text: Binding<String>) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon).foregroundStyle(palette.accent)
-            TextField(placeholder, text: text)
+            TextField(LocalizedStringKey(placeholder), text: text)
                 .textFieldStyle(.plain)
                 .foregroundStyle(palette.onSurface)
                 .tint(palette.accent)
@@ -594,7 +594,7 @@ struct TogetherView: View {
 
     private func sectionTitle(_ title: String, count: Int) -> some View {
         HStack {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.blaze(17, .bold))
                 .foregroundStyle(palette.onSurface)
             Spacer()
@@ -626,7 +626,7 @@ struct TogetherView: View {
     }
 
     private func badge(_ text: String, _ colour: Color) -> some View {
-        Text(text)
+        Text(LocalizedStringKey(text))
             .font(.blaze(11, .semibold))
             .foregroundStyle(colour)
             .padding(.horizontal, 8).padding(.vertical, 2)
@@ -766,7 +766,7 @@ private struct TogetherQRSheet: View {
                     UIPasteboard.general.string = ListenTogether.inviteLink(code)
                     copied = true
                 } label: {
-                    Text(copied ? "Copied" : "Copy link")
+                    Text(LocalizedStringKey(copied ? "Copied" : "Copy link"))
                         .font(.blaze(15, .semibold))
                         .foregroundStyle(palette.onSurface)
                         .frame(maxWidth: .infinity).frame(height: 48)
@@ -828,9 +828,9 @@ struct TogetherSettingsView: View {
                         Text("Username")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(palette.onSurface)
-                        Text(lt.state == .inRoom
+                        Text(LocalizedStringKey(lt.state == .inRoom
                              ? "The username can't be changed while you're in a room."
-                             : "How you appear to everyone else in the room.")
+                             : "How you appear to everyone else in the room."))
                             .font(.system(size: 12))
                             .foregroundStyle(palette.onSurfaceVariant)
                         TextField("Username", text: $name)
@@ -858,12 +858,12 @@ struct TogetherSettingsView: View {
 
                 group {
                     row("Blocked users",
-                        lt.blocked.isEmpty ? "No blocked users" : "\(lt.blocked.count) blocked") {
+                        lt.blocked.isEmpty ? "No blocked users" : String(localized: "\(lt.blocked.count) blocked")) {
                         showBlocked = true
                     }
                     Divider().overlay(palette.separator)
                     row("Connection logs",
-                        lt.logs.isEmpty ? "No logs yet" : "\(lt.logs.count) events") {
+                        lt.logs.isEmpty ? "No logs yet" : String(localized: "\(lt.logs.count) events")) {
                         showLogs = true
                     }
                 }
@@ -913,10 +913,10 @@ struct TogetherSettingsView: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(palette.onSurface)
-                    Text(value)
+                    Text(LocalizedStringKey(value))
                         .font(.system(size: 12))
                         .foregroundStyle(palette.onSurfaceVariant)
                 }
@@ -935,10 +935,10 @@ struct TogetherSettingsView: View {
                         _ binding: Binding<Bool>) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(palette.onSurface)
-                Text(subtitle)
+                Text(LocalizedStringKey(subtitle))
                     .font(.system(size: 12))
                     .foregroundStyle(palette.onSurfaceVariant)
             }
