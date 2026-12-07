@@ -14,6 +14,15 @@ final class ListenTogether: ObservableObject {
         let id: String
         let name: String
         var isHost: Bool
+        /// False while the person has dropped off and the server holds their place.
+        var isConnected: Bool = true
+    }
+
+    /// A song a guest asked the host to add.
+    struct Suggestion: Identifiable, Equatable {
+        let id: String
+        let fromName: String
+        let track: Track
     }
 
     enum State: Equatable { case idle, connecting, inRoom, failed(String) }
@@ -23,6 +32,12 @@ final class ListenTogether: ObservableObject {
     @Published private(set) var isHost = false
     @Published private(set) var members: [Member] = []
     @Published private(set) var pendingJoins: [Member] = []
+    @Published private(set) var pendingSuggestions: [Suggestion] = []
+    /// What the room is playing, for the room page, and whether it is paused.
+    @Published private(set) var currentTrack: Track?
+    @Published private(set) var roomPlaying = false
+    /// Songs waiting in the room's queue after the current one.
+    @Published private(set) var upNext = 0
     @Published var username = UserDefaults.standard.string(forKey: "ltUsername") ?? "Blazify listener"
  /// Connection events, newest last, shown under "View logs".
     @Published private(set) var logs: [String] = []
@@ -38,10 +53,13 @@ final class ListenTogether: ObservableObject {
         case pause(position: Double)
         case seek(position: Double)
         case changeTrack(Track, position: Double, playing: Bool)
+        /// The host let a guest's song in: it goes next in the host's own queue.
+        case queueNext(Track)
     }
 
     private var task: URLSessionWebSocketTask?
-    private var userId = ""
+    /// This phone's id in the room, so the list can mark "You".
+    private(set) var userId = ""
     private var revision: UInt64 = 0
     /// Guard so following a host action doesn't echo straight back out.
     private var applyingRemote = false
@@ -62,6 +80,27 @@ final class ListenTogether: ObservableObject {
     /// Host-side automation from Together settings.
     private var autoApproveJoins: Bool {
         UserDefaults.standard.bool(forKey: "ltAutoApproveJoins")
+    }
+
+    private var autoApproveSuggestions: Bool {
+        UserDefaults.standard.bool(forKey: "ltAutoApproveSuggestions")
+    }
+
+    /// The page an invite opens; Blazify on Android catches it and joins the room.
+    static func inviteLink(_ code: String) -> String {
+        "https://rajendra7169.github.io/blazify/listen?code=\(code)"
+    }
+
+    /// A room code out of pasted text: from an invite link, or a bare 8-letter code.
+    static func roomCode(in text: String) -> String? {
+        if let range = text.range(of: #"[?&](code|room)=[A-Za-z0-9]{8}"#, options: .regularExpression) {
+            return String(text[range].suffix(8)).uppercased()
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = trimmed.range(of: #"\b[A-Za-z0-9]{8}\b"#, options: .regularExpression) {
+            return String(trimmed[range]).uppercased()
+        }
+        return nil
     }
 
     // MARK: Logs
@@ -163,6 +202,10 @@ final class ListenTogether: ObservableObject {
         roomCode = ""
         members = []
         pendingJoins = []
+        pendingSuggestions = []
+        currentTrack = nil
+        roomPlaying = false
+        upNext = 0
         isHost = false
     }
 
@@ -175,6 +218,57 @@ final class ListenTogether: ObservableObject {
     func reject(_ member: Member) {
         send("reject_join", Proto.field(1, member.id))
         pendingJoins.removeAll { $0.id == member.id }
+    }
+
+    /// Host only: put someone out of the room. They can ask to come back.
+    func kick(_ member: Member, reason: String = "Removed by host") {
+        guard isHost else { return }
+        send("kick_user", Proto.field(1, member.id) + Proto.field(2, reason))
+        members.removeAll { $0.id == member.id }
+    }
+
+    /// Host only: hand the room, and control of the music, to someone else.
+    func transferHost(to member: Member) {
+        guard isHost else { return }
+        send("transfer_host", Proto.field(1, member.id))
+    }
+
+    /// Guest: ask the host to add a song.
+    func suggest(_ track: Track) {
+        guard state == .inRoom, !isHost, !LocalMusic.isLocal(track.videoId) else { return }
+        send("suggest_track", Proto.field(1, Self.trackInfo(track)))
+        log("Suggested \(track.title)")
+    }
+
+    /// Host: let a suggestion in. The server adds it after the current song for
+    /// everyone; this phone puts it there in its own queue too.
+    func approveSuggestion(_ suggestion: Suggestion) {
+        send("approve_suggestion", Proto.field(1, suggestion.id))
+        pendingSuggestions.removeAll { $0.id == suggestion.id }
+        onRemote?(.queueNext(suggestion.track))
+    }
+
+    func rejectSuggestion(_ suggestion: Suggestion) {
+        send("reject_suggestion", Proto.field(1, suggestion.id) + Proto.field(2, "Rejected by host"))
+        pendingSuggestions.removeAll { $0.id == suggestion.id }
+    }
+
+    private static func trackInfo(_ track: Track) -> Data {
+        Proto.field(1, track.videoId)
+            + Proto.field(2, track.title)
+            + Proto.field(3, track.artist)
+            + Proto.field(5, int: Int64(track.duration * 1000))
+            + Proto.field(6, track.thumbnail)
+    }
+
+    private static func track(from info: [Int: [Any]]) -> Track {
+        Track(
+            videoId: Proto.string(info, 1),
+            title: Proto.string(info, 2),
+            artist: Proto.string(info, 3),
+            thumbnail: Proto.string(info, 6),
+            duration: Double(Proto.int(info, 5)) / 1000,
+        )
     }
 
     func saveUsername(_ name: String) {
@@ -194,11 +288,9 @@ final class ListenTogether: ObservableObject {
         // else in the room — sending its id would just break their playback.
         guard !LocalMusic.isLocal(track.videoId) else { return }
         revision += 1
-        let info = Proto.field(1, track.videoId)
-            + Proto.field(2, track.title)
-            + Proto.field(3, track.artist)
-            + Proto.field(5, int: Int64(track.duration * 1000))
-            + Proto.field(6, track.thumbnail)
+        currentTrack = track
+        roomPlaying = true
+        let info = Self.trackInfo(track)
         let payload = Proto.field(1, "change_track")
             + Proto.field(2, track.videoId)
             + Proto.field(3, int: Int64(position * 1000))
@@ -210,6 +302,8 @@ final class ListenTogether: ObservableObject {
     private func action(_ name: String, position: Double) {
         guard isHost, state == .inRoom, !applyingRemote else { return }
         revision += 1
+        if name == "play" { roomPlaying = true }
+        if name == "pause" { roomPlaying = false }
         let payload = Proto.field(1, name)
             + Proto.field(3, int: Int64(position * 1000))
             + Proto.field(10, int: Int64(revision))
@@ -267,6 +361,31 @@ final class ListenTogether: ObservableObject {
             let id = Proto.string(f, 1)
             members.removeAll { $0.id == id }
 
+        case "user_disconnected", "user_reconnected":
+            let id = Proto.string(f, 1)
+            let online = type == "user_reconnected"
+            members = members.map {
+                $0.id == id ? Member(id: $0.id, name: $0.name, isHost: $0.isHost, isConnected: online) : $0
+            }
+
+        case "suggestion_received":
+            guard isHost, let info = Proto.message(f, 4) else { break }
+            let suggestion = Suggestion(id: Proto.string(f, 1), fromName: Proto.string(f, 3),
+                                        track: Self.track(from: info))
+            guard !suggestion.id.isEmpty, !suggestion.track.videoId.isEmpty else { break }
+            log("\(suggestion.fromName) suggested \(suggestion.track.title)")
+            if autoApproveSuggestions {
+                approveSuggestion(suggestion)
+            } else {
+                pendingSuggestions.append(suggestion)
+            }
+
+        case "suggestion_approved":
+            if let info = Proto.message(f, 2) { log("Suggestion approved: \(Proto.string(info, 2))") }
+
+        case "suggestion_rejected":
+            log("Suggestion rejected")
+
         case "host_changed":
             let newHost = Proto.string(f, 1)
             isHost = (newHost == userId)
@@ -293,7 +412,13 @@ final class ListenTogether: ObservableObject {
         let hostId = Proto.string(room, 2)
         members = Proto.messages(room, 3).map {
             Member(id: Proto.string($0, 1), name: Proto.string($0, 2),
-                   isHost: Proto.string($0, 1) == hostId)
+                   isHost: Proto.string($0, 1) == hostId,
+                   isConnected: Proto.bool($0, 4))
+        }
+        upNext = Proto.messages(room, 9).count
+        if let track = Proto.message(room, 4) {
+            currentTrack = Self.track(from: track)
+            roomPlaying = Proto.bool(room, 5)
         }
         if let track = Proto.message(room, 4) {
             deliverTrack(track, positionMs: Proto.int(room, 6), playing: Proto.bool(room, 5))
@@ -316,8 +441,12 @@ final class ListenTogether: ObservableObject {
         defer { applyingRemote = false }
 
         switch action {
-        case "play": onRemote?(.play(position: position))
-        case "pause": onRemote?(.pause(position: position))
+        case "play":
+            roomPlaying = true
+            onRemote?(.play(position: position))
+        case "pause":
+            roomPlaying = false
+            onRemote?(.pause(position: position))
         case "seek": onRemote?(.seek(position: position))
         case "change_track":
             if let info = Proto.message(f, 4) {
@@ -329,14 +458,10 @@ final class ListenTogether: ObservableObject {
 
     private func deliverTrack(_ info: [Int: [Any]], positionMs: Int64, playing: Bool) {
         guard !isHost else { return }
-        let track = Track(
-            videoId: Proto.string(info, 1),
-            title: Proto.string(info, 2),
-            artist: Proto.string(info, 3),
-            thumbnail: Proto.string(info, 6),
-            duration: Double(Proto.int(info, 5)) / 1000,
-        )
+        let track = Self.track(from: info)
         guard !track.videoId.isEmpty else { return }
+        currentTrack = track
+        roomPlaying = playing
         applyingRemote = true
         defer { applyingRemote = false }
         // The room's position and whether it is paused both travel with the

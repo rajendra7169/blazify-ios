@@ -399,6 +399,7 @@ struct SongRowMenu: View {
     var onOpenArtist: (() -> Void)?
     @ObservedObject private var downloads = Downloads.shared
     @ObservedObject private var dial = SpeedDial.shared
+    @ObservedObject private var together = ListenTogether.shared
 
     @State private var playlistTrack: Track?
     @State private var artist: ArtistRoute?
@@ -447,6 +448,12 @@ struct SongRowMenu: View {
             }
 
             if !LocalMusic.isLocal(track.videoId) {
+                // A guest in a room asks the host; the host decides what plays.
+                if together.state == .inRoom, !together.isHost {
+                    Button { together.suggest(track) } label: {
+                        Label("Suggest to the room", systemImage: "person.2.wave.2")
+                    }
+                }
                 Button { player.addToQueue([track]) } label: {
                     Label("Add to queue", systemImage: "text.badge.plus")
                 }

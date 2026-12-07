@@ -891,6 +891,8 @@ final class Player: ObservableObject {
             updateNowPlaying()
         case .seek(let position):
             seekSilently(to: position)
+        case .queueNext(let track):
+            playNext(track)
         case .changeTrack(let track, let position, let playing):
             guard track.videoId != current?.videoId else {
                 seekSilently(to: position)
