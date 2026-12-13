@@ -384,7 +384,9 @@ final class StyleLyricScene: LyricScene {
         let s = NSShadow()
         switch look.effect {
         case .shadow:
-            s.shadowColor = around.withAlphaComponent(CGFloat(0.75 * LV.clamp01(alpha)))
+            // Photos has no shade over its pictures, so its words' shadow is a little stronger
+            // to keep white and amber words clear on bright photos.
+            s.shadowColor = around.withAlphaComponent(CGFloat((bare ? 0.9 : 0.75) * LV.clamp01(alpha)))
             s.shadowOffset = CGSize(width: size * 0.04 * pixelScale, height: size * 0.06 * pixelScale)
             s.shadowBlurRadius = size * 0.07 * pixelScale
         case .glow:

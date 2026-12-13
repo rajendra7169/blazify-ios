@@ -255,10 +255,13 @@ struct TextLook: Equatable {
 
     /// Photos' words: plain white with a soft shadow so they read on any picture, in the middle,
     /// a little smaller than Your style's; the photo filter, dark edges and grain are shared
-    /// with it.
+    /// with it. The sung words light up in Your style's highlight when one was picked, else
+    /// Blazify's amber: the cover's own colour (the automatic choice) vanished on photos of the
+    /// same colour.
     static func photo(_ style: LyricTextStyle, _ base: TextLook, place: TextPlace = TextPlace.photoStart) -> TextLook {
         var t = TextLook()
         t.style = style
+        t.highlight = base.highlight != lyricAutoColor ? base.highlight : 0xFFA726
         t.effect = .shadow
         t.place = place
         t.filter = base.filter
