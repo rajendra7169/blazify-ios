@@ -10,7 +10,7 @@ import Foundation
 /// Songs come from the same places playback looks: an imported file, a download, the copy the
 /// player kept, and only then YouTube, so songs listened to a lot usually need no network at all.
 final class YVAudio {
-    static let rate = 48_000
+    static let rate = YVMix.rate
     private static let maxBytes = 60 * 1024 * 1024
     private static let fade: CGFloat = 0.15 // half of the 300 ms crossfade
 
@@ -159,28 +159,34 @@ final class YVAudio {
         guard reader.startReading() else { throw reader.error ?? Failed(why: "reader would not start") }
         defer { reader.cancelReading() }
 
+        // Decoded audio, counted sample by sample from the first buffer's time. Working out each
+        // sample's slot from rounded timestamps instead dropped and doubled samples, which on
+        // Android sounded like hiss over the songs.
+        var anchor = -1.0
+        var pcm = [Float]()
+        pcm.reserveCapacity(Self.rate * 2 * 8)
+        var count = 0
         while let sb = output.copyNextSampleBuffer() {
             try Task.checkCancellation()
             guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
-            let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds
             let length = CMBlockBufferGetDataLength(block)
             let n = length / 8
             if n <= 0 { continue }
+            if anchor < 0 { anchor = CMSampleBufferGetPresentationTimeStamp(sb).seconds }
             var buf = [Float](repeating: 0, count: n * 2)
             let status = buf.withUnsafeMutableBytes { raw -> OSStatus in
                 guard let base = raw.baseAddress else { return -1 }
                 return CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: n * 8, destination: base)
             }
-            if status != noErr { continue }
-            // Each decoded frame lands where it belongs on the clip's 48 kHz grid.
-            for j in 0..<n {
-                let idx = Int(((pts + Double(j) / Double(Self.rate)) - startSec) * Double(Self.rate))
-                if idx < 0 { continue }
-                if idx >= frames { break }
-                out[idx * 2] = buf[j * 2]
-                out[idx * 2 + 1] = buf[j * 2 + 1]
-            }
-            if pts > endSec + 0.1 { break }
+            if status != noErr { buf = [Float](repeating: 0, count: n * 2) }
+            pcm.append(contentsOf: buf)
+            count += n
+            // Enough decoded past the end of the clip.
+            if anchor + Double(count) / Double(Self.rate) > endSec + 0.05 { break }
+        }
+        if anchor >= 0 {
+            YVMix.place(pcm, count: count, rate: Self.rate, from: (startSec - anchor) * Double(Self.rate),
+                        into: &out, frames: frames)
         }
         Self.level(&out)
         return out
@@ -228,7 +234,7 @@ final class YVAudio {
             let g = Float(YV.lerp(1, 0.5, YV.seg(t, YVTimeline.collect, YVTimeline.collect + 0.5))
                 * (1 - YV.seg(t, 29.1, YVTimeline.total)))
             for ch in 0...1 {
-                let v = tanh(mix[i * 2 + ch] * g) // gentle limiter
+                let v = YVMix.limit(mix[i * 2 + ch] * g)
                 out[i * 2 + ch] = Int16(max(-32767, min(32767, v * 32767)))
             }
         }
