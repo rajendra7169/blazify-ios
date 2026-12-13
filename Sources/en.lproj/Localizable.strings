@@ -677,8 +677,8 @@
 "Tap the arrow on a song, album or playlist, and it plays with no connection." = "Tap the arrow on a song, album or playlist, and it plays with no connection.";
 "*Synced lyrics* light up word by word" = "*Synced lyrics* light up word by word";
 "With translation and romanization, from the sources you choose." = "With translation and romanization, from the sources you choose.";
-"*Six player designs* to choose from" = "*Six player designs* to choose from";
-"Classic, Ring, Full Art, Record, Cassette and Video Art, coloured by the song." = "Classic, Ring, Full Art, Record, Cassette and Video Art, coloured by the song.";
+"*Seven player designs* to choose from" = "*Seven player designs* to choose from";
+"Classic, Ring, Full Art, Record, Cassette, Radio and Video Art, coloured by the song." = "Classic, Ring, Full Art, Record, Cassette, Radio and Video Art, coloured by the song.";
 "A *10-band equalizer* with presets" = "A *10-band equalizer* with presets";
 "Drag each band, pick a preset, and set the bass and stereo width." = "Drag each band, pick a preset, and set the bass and stereo width.";
 "*Sleep timer* stops the music for you" = "*Sleep timer* stops the music for you";
@@ -748,3 +748,7 @@
 "Happy Dashain" = "Happy Dashain";
 "Happy Lunar New Year" = "Happy Lunar New Year";
 "Eid Mubarak" = "Eid Mubarak";
+
+/* What's new: the Radio player */
+"A *vintage radio* plays your songs" = "A *vintage radio* plays your songs";
+"A new player design: the cover in its window, a dial needle that follows the song. Drag it to seek." = "A new player design: the cover in its window, a dial needle that follows the song. Drag it to seek.";

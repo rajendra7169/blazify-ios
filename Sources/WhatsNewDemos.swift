@@ -39,7 +39,7 @@ enum WhatsNewDemos {
         case .trending: DemoSpec(loop: 4.4, stillAt: 0.66, draw: trending)
         case .keepsPlaying: DemoSpec(loop: 4.8, stillAt: 0.70, draw: keepsPlaying)
         case .accounts: DemoSpec(loop: 4.4, stillAt: 0.55, draw: accounts)
-        case .playerDesigns: DemoSpec(loop: 6.4, stillAt: 0.30, draw: playerDesigns)
+        case .playerDesigns: DemoSpec(loop: 8.0, stillAt: 0.30, draw: playerDesigns)
         case .together: DemoSpec(loop: 5.2, stillAt: 0.70, draw: together)
         case .localMusic: DemoSpec(loop: 4.8, stillAt: 0.60, draw: localMusic)
         case .lookAndFeel: DemoSpec(loop: 5.2, stillAt: 0.58, draw: lookAndFeel)
@@ -441,11 +441,11 @@ enum WhatsNewDemos {
 
     static func playerDesigns(_ ctx: inout GraphicsContext, _ t: CGFloat, _ c: DemoColors) {
         let cx: CGFloat = 140, cy: CGFloat = 48
-        let names = [demoText("Classic"), demoText("Ring"), demoText("Record"), demoText("Cassette")]
-        let step = min(3, Int(t * 4))
-        let within = t * 4 - CGFloat(step)
+        let names = [demoText("Classic"), demoText("Ring"), demoText("Record"), demoText("Cassette"), demoText("Radio")]
+        let step = min(4, Int(t * 5))
+        let within = t * 5 - CGFloat(step)
         let change = demoEase(demoSeg(within, 0, 0.18))
-        let previous = (step + 3) % 4
+        let previous = (step + 4) % 5
         let spin = Double(t) * 720
         func design(_ which: Int, _ alpha: CGFloat, _ grow: CGFloat) {
             guard alpha > 0 else { return }
@@ -457,7 +457,8 @@ enum WhatsNewDemos {
             case 0: layer.wnCover(c, 0, cx - 35, cy - 35, 70, radius: 12, alpha: alpha)
             case 1: ringDesign(&layer, c, cx, cy, spin, alpha)
             case 2: recordDesign(&layer, c, cx, cy, spin, alpha)
-            default: cassetteDesign(&layer, c, cx, cy, spin, alpha)
+            case 3: cassetteDesign(&layer, c, cx, cy, spin, alpha)
+            default: radioDesign(&layer, c, cx, cy, within, alpha)
             }
         }
         design(previous, 1 - change, 1 - 0.1 * change)
@@ -533,6 +534,49 @@ enum WhatsNewDemos {
                 reel.stroke(line, with: .color(c.panel), lineWidth: 1.5)
             }
         }
+    }
+
+    static let radioWalnut = Color(red: 0x5B / 255, green: 0x3A / 255, blue: 0x24 / 255)
+    static let radioGlass = Color(red: 1, green: 0xE3 / 255, blue: 0xA6 / 255)
+    static let radioNeedle = Color(red: 0xD7 / 255, green: 0x26 / 255, blue: 0x1E / 255)
+
+    /// A small tabletop radio: the cover in its window, a grille, and the dial's needle sweeping along.
+    static func radioDesign(_ ctx: inout GraphicsContext, _ c: DemoColors, _ cx: CGFloat, _ cy: CGFloat,
+                            _ sweep: CGFloat, _ alpha: CGFloat) {
+        var layer = ctx
+        layer.opacity = Double(alpha)
+        let body = c.accent.mixed(with: radioWalnut, 0.55)
+        layer.wnPill(.black.opacity(0.25), cx - 50, cy + 30, 12, 5, radius: 2)
+        layer.wnPill(.black.opacity(0.25), cx + 38, cy + 30, 12, 5, radius: 2)
+        layer.wnPill(body, cx - 56, cy - 36, 112, 68, radius: 10)
+        layer.wnCover(c, 0, cx - 48, cy - 29, 38, radius: 5)
+        // Speaker grille.
+        var y = cy - 25
+        var row = 0
+        while y < cy + 6 {
+            var x = cx + 2 + (row % 2 == 0 ? 2.5 : 5)
+            while x < cx + 48 {
+                layer.wnCircle(.black.opacity(0.45), x, y, 1.4)
+                x += 5
+            }
+            y += 4.4
+            row += 1
+        }
+        // Dial with its needle following the song.
+        layer.wnPill(radioGlass, cx - 48, cy + 14, 96, 12, radius: 3)
+        for i in 0 ... 10 {
+            let tx = cx - 42 + 84 * CGFloat(i) / 10
+            let len: CGFloat = i % 2 == 0 ? 4 : 2.5
+            var tick = Path()
+            tick.move(to: CGPoint(x: tx, y: cy + 23 - len))
+            tick.addLine(to: CGPoint(x: tx, y: cy + 23))
+            layer.stroke(tick, with: .color(c.ink.opacity(0.6)), lineWidth: 0.8)
+        }
+        let nx = cx - 42 + 84 * (0.15 + 0.7 * min(1, max(0, sweep)))
+        var needle = Path()
+        needle.move(to: CGPoint(x: nx, y: cy + 15.5))
+        needle.addLine(to: CGPoint(x: nx, y: cy + 24.5))
+        layer.stroke(needle, with: .color(radioNeedle), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
     }
 
     // MARK: Blaze Together

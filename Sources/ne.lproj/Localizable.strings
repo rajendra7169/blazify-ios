@@ -677,8 +677,8 @@
 "Tap the arrow on a song, album or playlist, and it plays with no connection." = "गीत, एल्बम वा प्लेलिस्टमा तीर थिच्नुहोस्, अनि त्यो जडान बिना बज्छ।";
 "*Synced lyrics* light up word by word" = "*मिलाइएका गीतका शब्द* शब्द-शब्द गरी चम्किन्छन्";
 "With translation and romanization, from the sources you choose." = "अनुवाद र रोमन लिपिसहित, तपाईंले छानेका स्रोतबाट।";
-"*Six player designs* to choose from" = "छान्नका लागि *छवटा प्लेयर डिजाइन*";
-"Classic, Ring, Full Art, Record, Cassette and Video Art, coloured by the song." = "क्लासिक, रिङ, फुल आर्ट, रेकर्ड, क्यासेट र भिडियो आर्ट, गीतकै रङमा।";
+"*Seven player designs* to choose from" = "छान्नका लागि *सातवटा प्लेयर डिजाइन*";
+"Classic, Ring, Full Art, Record, Cassette, Radio and Video Art, coloured by the song." = "क्लासिक, रिङ, फुल आर्ट, रेकर्ड, क्यासेट, रेडियो र भिडियो आर्ट, गीतकै रङमा।";
 "A *10-band equalizer* with presets" = "प्रिसेटसहित *१०-ब्यान्ड इक्वलाइजर*";
 "Drag each band, pick a preset, and set the bass and stereo width." = "हरेक ब्यान्ड तान्नुहोस्, प्रिसेट छान्नुहोस्, अनि बास र स्टेरियो चौडाइ मिलाउनुहोस्।";
 "*Sleep timer* stops the music for you" = "*स्लिप टाइमर* ले तपाईंका लागि सङ्गीत रोकिदिन्छ";
@@ -748,3 +748,7 @@
 "Happy Dashain" = "विजया दशमीको शुभकामना";
 "Happy Lunar New Year" = "चन्द्र नयाँ वर्षको शुभकामना";
 "Eid Mubarak" = "ईद मुबारक";
+
+/* What's new: the Radio player */
+"A *vintage radio* plays your songs" = "एउटा *पुरानो रेडियो* ले तपाईंका गीत बजाउँछ";
+"A new player design: the cover in its window, a dial needle that follows the song. Drag it to seek." = "नयाँ प्लेयर डिजाइन: झ्यालमा कभर, र गीतसँगै सर्ने डायलको सुई। गीतमा अगाडि-पछाडि जान त्यसलाई तान्नुहोस्।";
