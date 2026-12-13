@@ -725,3 +725,26 @@
 "Cast" = "Cast";
 "For you" = "For you";
 "Equaliser" = "Equaliser";
+
+/* Other new screens: the update and star cards, 3D sound, festival greetings */
+"Blazify %@ is here" = "Blazify %@ is here";
+"New features and fixes are ready. Your music and library stay just as they are." = "New features and fixes are ready. Your music and library stay just as they are.";
+"Update" = "Update";
+"Enjoying Blazify?" = "Enjoying Blazify?";
+"A star on GitHub helps others find it. It's free, with no ads." = "A star on GitHub helps others find it. It's free, with no ads.";
+"Star it" = "Star it";
+"Already starred" = "Already starred";
+"8D" = "8D";
+"Off. Surround places the song round you; 8D sends it circling your head. Best with headphones" = "Off. Surround places the song round you; 8D sends it circling your head. Best with headphones";
+"Surround: the song comes from speakers round you, with its width and room behind" = "Surround: the song comes from speakers round you, with its width and room behind";
+"8D: the song slowly circles your head" = "8D: the song slowly circles your head";
+"Happy Halloween" = "Happy Halloween";
+"Happy Diwali" = "Happy Diwali";
+"Happy Tihar" = "Happy Tihar";
+"Merry Christmas" = "Merry Christmas";
+"Happy New Year" = "Happy New Year";
+"Happy World Music Day" = "Happy World Music Day";
+"Happy Holi" = "Happy Holi";
+"Happy Dashain" = "Happy Dashain";
+"Happy Lunar New Year" = "Happy Lunar New Year";
+"Eid Mubarak" = "Eid Mubarak";

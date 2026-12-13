@@ -725,3 +725,26 @@
 "Cast" = "कास्ट";
 "For you" = "आपके लिए";
 "Equaliser" = "इक्वलाइज़र";
+
+/* Other new screens: the update and star cards, 3D sound, festival greetings */
+"Blazify %@ is here" = "Blazify %@ आ गया है";
+"New features and fixes are ready. Your music and library stay just as they are." = "नई सुविधाएँ और सुधार तैयार हैं। आपका संगीत और संग्रह जैसे हैं वैसे ही रहेंगे।";
+"Update" = "अपडेट करें";
+"Enjoying Blazify?" = "Blazify पसंद आ रहा है?";
+"A star on GitHub helps others find it. It's free, with no ads." = "GitHub पर एक स्टार दूसरों को इसे ढूँढने में मदद करता है। यह मुफ़्त है, बिना विज्ञापन के।";
+"Star it" = "स्टार दें";
+"Already starred" = "स्टार पहले ही दे दिया";
+"8D" = "8D";
+"Off. Surround places the song round you; 8D sends it circling your head. Best with headphones" = "बंद। सराउंड गाने को आपके चारों ओर रखता है; 8D उसे आपके सिर के चारों ओर घुमाता है। हेडफ़ोन के साथ सबसे अच्छा";
+"Surround: the song comes from speakers round you, with its width and room behind" = "सराउंड: गाना आपके चारों ओर के स्पीकरों से आता है, अपनी चौड़ाई और पीछे के कमरे के एहसास के साथ";
+"8D: the song slowly circles your head" = "8D: गाना धीरे-धीरे आपके सिर के चारों ओर घूमता है";
+"Happy Halloween" = "हैलोवीन की शुभकामनाएँ";
+"Happy Diwali" = "दीपावली की शुभकामनाएँ";
+"Happy Tihar" = "तिहार की शुभकामनाएँ";
+"Merry Christmas" = "मेरी क्रिसमस";
+"Happy New Year" = "नया साल मुबारक";
+"Happy World Music Day" = "विश्व संगीत दिवस की शुभकामनाएँ";
+"Happy Holi" = "होली की शुभकामनाएँ";
+"Happy Dashain" = "दशैं की शुभकामनाएँ";
+"Happy Lunar New Year" = "चंद्र नववर्ष की शुभकामनाएँ";
+"Eid Mubarak" = "ईद मुबारक";

@@ -211,9 +211,9 @@ struct RootView: View {
             if let release = updatePrompt.offer {
                 BlazePromptCard(
                     art: .rocket,
-                    title: "Blazify \(release.version) is here",
-                    message: "New features and fixes are ready. Your music and library stay just as they are.",
-                    primary: "Update", secondary: "Later",
+                    title: String(localized: "Blazify \(release.version) is here"),
+                    message: String(localized: "New features and fixes are ready. Your music and library stay just as they are."),
+                    primary: String(localized: "Update"), secondary: String(localized: "Later"),
                     onPrimary: { updatePrompt.update() },
                     onSecondary: { updatePrompt.later() },
                     onDismiss: { updatePrompt.later() },
@@ -223,9 +223,9 @@ struct RootView: View {
             } else if starPrompt.showing {
                 BlazePromptCard(
                     art: .star,
-                    title: "Enjoying Blazify?",
-                    message: "A star on GitHub helps others find it. It's free, with no ads.",
-                    primary: "Star it", secondary: "Already starred",
+                    title: String(localized: "Enjoying Blazify?"),
+                    message: String(localized: "A star on GitHub helps others find it. It's free, with no ads."),
+                    primary: String(localized: "Star it"), secondary: String(localized: "Already starred"),
                     onPrimary: { starPrompt.open() },
                     onSecondary: { starPrompt.stop() },
                     onDismiss: { starPrompt.dismiss() },
