@@ -360,6 +360,22 @@ struct PlayerView: View {
                     .frame(height: stageHeight)
                     .padding(.horizontal, 32)
                 }
+            case .radio:
+                // A tabletop radio as the artwork, its dial the seek bar. It takes
+                // its own double taps: a tap target over the stage would swallow the dial.
+                standardLayout(tapToSeek: false) {
+                    let seekable = Radio.canSeek(player)
+                    RadioDialView(
+                        player: player,
+                        seed: palette.accent,
+                        artURL: player.current?.artURL(size: 720),
+                        onScrub: seekable ? { scrub = $0 } : nil,
+                        onSeek: seekable ? { player.seek(to: $0); scrub = nil } : nil,
+                        onDoubleTap: { back in jump(back: back) }
+                    )
+                    .frame(height: stageHeight)
+                    .padding(.horizontal, 32)
+                }
             case .fullArt, .video:
                 standardLayout { Color.clear.frame(height: stageHeight) }
             }
@@ -701,6 +717,8 @@ struct PlayerView: View {
                 .transaction { $0.animation = nil }
                 // A drag left half-finished belongs to the song it was dragging.
                 .onChange(of: player.current?.videoId) { scrub = nil }
+                // The radio's dial is its seek bar, so the bar goes; the times stay.
+                .radioDialCarriesBar(design == .radio && !lyricsMode)
 
                 HStack {
                     Text(timeString((scrub ?? player.progress) * player.duration))

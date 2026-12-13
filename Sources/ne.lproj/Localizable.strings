@@ -351,3 +351,6 @@
 "%lld blocked" = "%lld ब्लक गरिएका";
 "%lld events" = "%lld घटना";
 "Suggest to the room" = "कोठामा सुझाउनुहोस्";
+
+/* Radio player design */
+"Radio" = "रेडियो";

@@ -192,7 +192,8 @@ struct DesignLivePreview: View {
                                startPoint: .top, endPoint: .bottom)
             }
             switch design {
-            case .classic: ClassicPreview(player: player)
+            // The Radio's own preview comes next; until then it shows as Classic.
+            case .classic, .radio: ClassicPreview(player: player)
             case .ring: RingPreview(player: player)
             case .record: RecordPreview(player: player)
             case .cassette: CassettePreview(player: player)

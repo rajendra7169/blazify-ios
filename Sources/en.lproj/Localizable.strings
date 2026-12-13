@@ -351,3 +351,6 @@
 "%lld blocked" = "%lld blocked";
 "%lld events" = "%lld events";
 "Suggest to the room" = "Suggest to the room";
+
+/* Radio player design */
+"Radio" = "Radio";
