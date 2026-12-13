@@ -603,3 +603,15 @@
 "Tap a line to fix a word." = "Tap a line to fix a word.";
 "Fix this line" = "Fix this line";
 "Undo" = "Undo";
+
+/* Lyrics as a video: choose part */
+"Choose part" = "Choose part";
+"Start" = "Start";
+"End" = "End";
+"%@ 1 second earlier" = "%@ 1 second earlier";
+"%@ 1 second later" = "%@ 1 second later";
+"Listen" = "Listen";
+"No words in this part. Move it over the lyrics." = "No words in this part. Move it over the lyrics.";
+"Drag the ends, or the middle to move the whole part. Up to 60 s." = "Drag the ends, or the middle to move the whole part. Up to 60 s.";
+"1 line" = "1 line";
+"%lld lines" = "%lld lines";

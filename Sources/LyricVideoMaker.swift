@@ -35,8 +35,14 @@ enum LyricVideoMaker {
     /// times or nothing usable was picked.
     /// The video's data for these edits; the cover and its colour are fetched once.
     static func load(_ r: LyricVideoRequest, edits: ClipEdits = ClipEdits()) async -> LyricVideoData? {
-        guard let clip = LyricClip.of(r.lines, selected: r.selected, duration: r.duration,
-                                      length: edits.length.seconds) else { return nil }
+        let picked: LyricClip?
+        if let range = edits.range {
+            picked = LyricClip.range(r.lines, from: range.from, to: range.to, duration: r.duration)
+        } else {
+            picked = LyricClip.of(r.lines, selected: r.selected, duration: r.duration,
+                                  length: edits.length.seconds)
+        }
+        guard let clip = picked else { return nil }
         let kept = lock.withLock { art }
         let a: Art
         if let kept, kept.id == r.videoId {
@@ -289,6 +295,12 @@ enum LyricVideoMaker {
             // A kept copy with a hole in it: once more, from the song's address.
             return try await beatsOf(data, song: try await songFile(data.videoId, fresh: true))
         }
+    }
+
+    /// The song's sound to listen to the chosen part from: the one in hand, or fetched like
+    /// Make would.
+    static func listenFile(_ data: LyricVideoData) async throws -> URL {
+        try await songFile(data.videoId)
     }
 
     private static func beatsOf(_ data: LyricVideoData, song: URL) async throws -> [LyricBeat] {

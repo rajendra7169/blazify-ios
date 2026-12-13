@@ -280,16 +280,30 @@ struct LyricToolPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             LyricChips {
                 ForEach(ClipLength.allCases) { l in
-                    let name = l == .picked ? String(localized: "Lines you picked")
-                        : String(format: String(localized: "%lld s"), l.rawValue)
+                    let name: String = {
+                        switch l {
+                        case .picked: return String(localized: "Lines you picked")
+                        case .custom: return String(localized: "Choose part")
+                        default: return String(format: String(localized: "%lld s"), l.rawValue)
+                        }
+                    }()
                     LyricChoice(label: name, selected: l == session.edits.length) {
                         var e = session.edits
+                        // Choose part starts from the part the video has now.
+                        if l == .custom, e.to <= e.from {
+                            e.from = data.songStart
+                            e.to = data.songEnd
+                        }
                         e.length = l
                         session.change(edits: e)
                     }
                 }
             }
-            LyricHint(text: String(localized: "Longer videos take a little longer to make."))
+            if session.edits.length == .custom {
+                LyricRangePanel(session: session, data: data)
+            } else {
+                LyricHint(text: String(localized: "Longer videos take a little longer to make."))
+            }
         }
     }
 

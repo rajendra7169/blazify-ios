@@ -59,7 +59,15 @@ final class LyricVideoSession: ObservableObject {
     private var stillTask: Task<Void, Never>?
     private var lastChange = Date.distantPast
 
-    init(request: LyricVideoRequest) { self.request = request }
+    init(request: LyricVideoRequest) {
+        self.request = request
+        // Opened straight from the lyrics screen: start on choosing the part of the song.
+        if request.direct,
+           let c = LyricClip.of(request.lines, selected: request.selected, duration: request.duration) {
+            edits = ClipEdits(length: .custom, from: c.start, to: c.end)
+            tool = .length
+        }
+    }
 
     func specOf(_ l: LyricVideoLook) -> LyricSpec {
         l == .custom ? LyricSpec(look: l, text: text, photos: photos) : LyricSpec(look: l)

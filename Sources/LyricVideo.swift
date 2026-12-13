@@ -38,6 +38,10 @@ struct LyricVideoRequest: Identifiable {
     let duration: Double
     let lines: [LyricLine]
     let selected: [Int]
+    /// Opened straight from the lyrics screen: starts on choosing the part of the song.
+    var direct = false
+    /// Pauses the song playing in the app, so Listen is heard on its own.
+    var pauseSong: (() -> Void)? = nil
 }
 
 /// The looks a lyric video can take; Your style is the person's photos and text animation.
@@ -116,6 +120,23 @@ struct LyricClip: Equatable {
         }
         if end - start < minLength { end = start + minLength }
         if duration > 0, end > duration { end = max(duration, lines[shown.last!].time + 1) }
+        return LyricClip(start: start, end: end, lines: shown)
+    }
+
+    /// A part of the song the person marked by time, with every line sung in it: a line
+    /// already going at the start counts, one starting in the last second does not.
+    /// Nil when no words fall in it.
+    static func range(_ lines: [LyricLine], from: Double, to: Double, duration: Double) -> LyricClip? {
+        guard synced(lines) else { return nil }
+        let start = max(from, 0)
+        let end = duration > 0 ? min(to, duration) : to
+        guard end - start >= 2 else { return nil }
+        let shown = lines.indices.filter { i in
+            let line = lines[i]
+            return usable(line) && (duration <= 0 || line.time < duration) && line.time < end - 1
+                && lineEnd(lines, i) > start + 0.5
+        }
+        guard !shown.isEmpty else { return nil }
         return LyricClip(start: start, end: end, lines: shown)
     }
 

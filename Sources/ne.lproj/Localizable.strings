@@ -603,3 +603,15 @@
 "Tap a line to fix a word." = "शब्द सच्याउन लाइनमा ट्याप गर्नुहोस्।";
 "Fix this line" = "यो लाइन सच्याउनुहोस्";
 "Undo" = "अघिल्लो अवस्था";
+
+/* Lyrics as a video: choose part */
+"Choose part" = "भाग छान्नुहोस्";
+"Start" = "सुरु";
+"End" = "अन्त्य";
+"%@ 1 second earlier" = "%@ १ सेकेन्ड अघि";
+"%@ 1 second later" = "%@ १ सेकेन्ड पछि";
+"Listen" = "सुन्नुहोस्";
+"No words in this part. Move it over the lyrics." = "यो भागमा कुनै शब्द छैन। यसलाई गीतका शब्दमाथि सार्नुहोस्।";
+"Drag the ends, or the middle to move the whole part. Up to 60 s." = "छेउ तान्नुहोस्, वा पूरै भाग सार्न बीचको भाग। ६० सेकेन्डसम्म।";
+"1 line" = "१ लाइन";
+"%lld lines" = "%lld लाइन";

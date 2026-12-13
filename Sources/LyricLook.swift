@@ -163,11 +163,13 @@ enum VideoShape: String, CaseIterable, Identifiable {
 }
 
 /// How much of the song a video covers: the lines picked, or a set length from the first.
+/// How long the video runs; `custom` is the part the person marked on the song
+/// (`ClipEdits.from`–`ClipEdits.to`).
 enum ClipLength: Int, CaseIterable, Identifiable {
-    case picked = 0, s15 = 15, s30 = 30, s60 = 60
+    case picked = 0, s15 = 15, s30 = 30, s60 = 60, custom = -1
 
     var id: Int { rawValue }
-    var seconds: Double { Double(rawValue) }
+    var seconds: Double { Double(max(rawValue, 0)) }
 }
 
 /// Stands for "the colour from the song's cover" in `TextLook.highlight`.
@@ -239,9 +241,19 @@ struct ClipEdits: Equatable {
     /// Seconds; positive brings the words earlier.
     var shift: Double = 0
     var texts: [Int: String] = [:]
+    /// Seconds into the song: the part the person marked, when Length is Choose part.
+    var from: Double = 0
+    var to: Double = 0
+
+    /// The part of the song the person marked, when they chose one.
+    var range: (from: Double, to: Double)? {
+        length == .custom && to > from ? (from, to) : nil
+    }
 
     static let shiftStep = 0.1
     static let shiftMax = 1.5
+    static let rangeMin = 5.0
+    static let rangeMax = 60.0
 }
 
 extension UIColor {

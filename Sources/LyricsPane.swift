@@ -153,6 +153,25 @@ struct LyricsPane: View {
             }
             .disabled(pickerDisabled)
             .opacity(pickerDisabled ? 0.4 : 1)
+            // Make video sits beside it, only for lyrics that really came with times.
+            if let r = result, r.synced, LyricClip.synced(r.lines), let track = player.current {
+                Button {
+                    videoRequest = .direct(track: track, lines: r.lines, duration: knownDuration,
+                                           at: player.currentTime - offset) { [player] in
+                        if player.isPlaying { player.toggle() }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "film")
+                        Text("Make video")
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(Blaze.amber.opacity(0.92))
+                    .clipShape(Capsule())
+                }
+            }
             if let lines = result?.lines, !lines.isEmpty {
                 Button { showPick = true } label: {
                     Image(systemName: "square.and.arrow.up")
