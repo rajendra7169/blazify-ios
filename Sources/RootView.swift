@@ -234,6 +234,8 @@ struct RootView: View {
                 .transition(.opacity)
             }
         }
+        // The What's new popup, once after an update that has news, shown on Home.
+        .modifier(WhatsNewOnHome(onHome: tab == .home, offeringUpdate: updatePrompt.offer != nil))
         // Home Screen widget tiles arrive as blazify:// URLs.
         .onOpenURL { url in
             // A shared playlist offers itself before anything else — it is the
