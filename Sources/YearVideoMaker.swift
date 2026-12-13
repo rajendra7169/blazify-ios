@@ -160,16 +160,24 @@ final class YearVideoMaker {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let (pcm, silent) = await soundtrack(data) { progress(.fetching, $0) }
         try Task.checkCancellation()
-        if silent >= 3 { throw Failed(why: "Too many songs could not be fetched") }
+        if silent >= Self.tooManySilent { throw Failed(why: "Too many songs could not be fetched") }
         let out = file(data, theme)
         let part = dir.appendingPathComponent(out.lastPathComponent + ".part.mp4")
-        try await YVEncoder(part).encode(newScene: { yearScene(theme, data) }, pcm: pcm, workers: Self.workers,
-                                         lines: Self.height, progress: { progress(.drawing, $0) }, onFrame: preview)
-        // Only a finished video gets its name and its key, so a cut-off one is never reused.
-        try? FileManager.default.removeItem(at: out)
-        try FileManager.default.moveItem(at: part, to: out)
-        try "\(key(data, theme))\n\(silent)".write(to: keyFile(out), atomically: true, encoding: .utf8)
-        return (out, silent)
+        do {
+            try await YVEncoder(part).encode(newScene: { yearScene(theme, data) }, pcm: pcm, workers: Self.workers,
+                                             lines: Self.height, progress: { progress(.drawing, $0) }, onFrame: preview)
+            // Only a finished video gets its name and its key, so a cut-off one is never reused.
+            try? FileManager.default.removeItem(at: keyFile(out))
+            try? FileManager.default.removeItem(at: out)
+            try FileManager.default.moveItem(at: part, to: out)
+            try "\(key(data, theme))\n\(silent)".write(to: keyFile(out), atomically: true, encoding: .utf8)
+            return (out, silent)
+        } catch {
+            // A video that could not be finished is not kept.
+            try? FileManager.default.removeItem(at: part)
+            try? FileManager.default.removeItem(at: keyFile(out))
+            throw error
+        }
     }
 
     /// The video of `theme` for this data if it is already made, else nil.
@@ -213,12 +221,13 @@ final class YearVideoMaker {
         let (pcm, silent) = await YVAudio(dir: dir.appendingPathComponent("audio", isDirectory: true))
             .build(data.songs, progress: progress)
         YVTimes.note("soundtrack \(YVTimes.ms(started)) ms for \(data.songs.count) songs")
-        Self.mixedLock.withLock { Self.mixed = (songs, pcm, silent) }
+        // A mix that failed is not kept, so Try again after reconnecting fetches the songs anew.
+        if silent < Self.tooManySilent { Self.mixedLock.withLock { Self.mixed = (songs, pcm, silent) } }
         return (pcm, silent)
     }
 
     /// How tall the video is, from the phone's hardware alone (so the same phone always makes the
-    /// same file): 1080p on phones with plenty of memory and cores, 540p on small ones, 720p
+    /// same file): 1080p on phones with plenty of memory and cores, 544x960 on small ones, 720p
     /// otherwise. Status and chat apps shrink a video to about 720p anyway, and every step down
     /// draws in roughly half the time.
     static let height: Int = {
@@ -238,6 +247,9 @@ final class YearVideoMaker {
         let byMemory = Double(info.physicalMemory) / 1_073_741_824 >= 4 ? 4 : 2
         return min(byCores, byMemory)
     }()
+
+    /// This many silent songs and the video is not made.
+    private static let tooManySilent = 3
 
     private static let encoding = YVLock()
     private static let mixedLock = NSLock()

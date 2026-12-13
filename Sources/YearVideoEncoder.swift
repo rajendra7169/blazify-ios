@@ -24,10 +24,12 @@ final class YVEncoder {
         let why: String
     }
 
-    /// `height` lines or the next size down: 1080p, 720p, 540p.
+    /// `height` lines or the next size down: 1080p, 720p, 544x960. Sides in steps of 16, which
+    /// every encoder takes (540 is not); 1080 is the one exception, the standard size every H.264
+    /// encoder is built for.
     static func size(_ height: Int) -> (w: Int, h: Int, bitrate: Int) {
         let sizes = [(w: 1080, h: 1920, bitrate: 8_000_000), (w: 720, h: 1280, bitrate: 5_000_000),
-                     (w: 540, h: 960, bitrate: 3_000_000)]
+                     (w: 544, h: 960, bitrate: 3_000_000)]
         return sizes.first { $0.h <= height } ?? sizes[sizes.count - 1]
     }
 
@@ -62,10 +64,18 @@ final class YVEncoder {
             AVEncoderBitRateKey: 192_000,
         ])
         audio.expectsMediaDataInRealTime = false
-        guard writer.canAdd(video), writer.canAdd(audio) else { throw Failed(why: "writer refused a track") }
-        writer.add(video)
-        writer.add(audio)
-        guard writer.startWriting() else { throw writer.error ?? Failed(why: "writer would not start") }
+        // A failure while setting up lets go of the writer and its file too, so the next try
+        // starts clean.
+        do {
+            guard writer.canAdd(video), writer.canAdd(audio) else { throw Failed(why: "writer refused a track") }
+            writer.add(video)
+            writer.add(audio)
+            guard writer.startWriting() else { throw writer.error ?? Failed(why: "writer would not start") }
+        } catch {
+            if writer.status == .writing { writer.cancelWriting() }
+            try? FileManager.default.removeItem(at: out)
+            throw error
+        }
         writer.startSession(atSourceTime: .zero)
 
         let frames = Int(YVTimeline.total) * YVTimeline.fps
@@ -152,7 +162,7 @@ final class YVEncoder {
                 + "\(Int(pipe.drawSeconds * 1000) / frames) ms a frame, waiting for frames \(Int(waited * 1000)) ms")
         } catch {
             pipe.stop()
-            writer.cancelWriting()
+            if writer.status == .writing { writer.cancelWriting() }
             try? FileManager.default.removeItem(at: out)
             throw error
         }
