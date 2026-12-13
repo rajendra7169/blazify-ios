@@ -643,3 +643,4 @@
 "In the other app, open the playlist, tap Share, then Copy link. It has to be public." = "In the other app, open the playlist, tap Share, then Copy link. It has to be public.";
 "Link from %@. Tap Import to bring it over." = "Link from %@. Tap Import to bring it over.";
 "This isn't a playlist or album link from one of these apps." = "This isn't a playlist or album link from one of these apps.";
+"%lld of %lld checked" = "%1$lld of %2$lld checked";

@@ -59,6 +59,11 @@ struct PlaylistImportDialog: View {
     @State private var running = false
     @State private var done = 0
     @State private var total = 0
+    /// Songs that are done (found or not), in the order they finished, and the one most recently
+    /// started: four searches run at once, so listing every spinner would push the finished
+    /// songs, with their covers and ticks, out of sight before anyone saw them.
+    @State private var finishedSongs: [SpotifyImport.Song] = []
+    @State private var searching: SpotifyImport.Song?
     @State private var outcome: SpotifyImport.Outcome?
     @State private var failure: String?
     @State private var working: ImportSource?
@@ -112,9 +117,9 @@ struct PlaylistImportDialog: View {
     private var contents: some View {
         VStack(spacing: 12) {
             if let from = working, running || outcome != nil {
-                ImportTravellingSongs(
+                ImportFillingFlame(
                     source: from,
-                    running: running,
+                    reading: running && total == 0,
                     finished: outcome != nil,
                     fraction: total > 0 ? Double(done) / Double(total) : 0)
             } else {
@@ -177,18 +182,21 @@ struct PlaylistImportDialog: View {
     }
 
     private var progress: some View {
-        VStack(spacing: 12) {
-            Text(total == 0 ? "Reading the playlist…" : "Looking for song \(done) of \(total)…")
-                .font(.blaze(14))
-                .foregroundStyle(palette.onSurface)
-            if total == 0 {
-                ProgressView()
-                    .progressViewStyle(.linear)
-                    .tint(palette.accent)
-            } else {
-                ProgressView(value: Double(done), total: Double(total))
-                    .tint(palette.accent)
+        VStack(spacing: 10) {
+            if !finishedSongs.isEmpty || searching != nil {
+                ImportSongList(finished: finishedSongs, searching: searching,
+                               source: working ?? .spotify, rows: 3)
             }
+            Group {
+                if total == 0 {
+                    Text("Reading the playlist…")
+                } else {
+                    Text("\(done) of \(total) checked")
+                }
+            }
+            .font(.blaze(12))
+            .foregroundStyle(palette.onSurfaceVariant)
+            .multilineTextAlignment(.center)
         }
     }
 
@@ -256,13 +264,26 @@ struct PlaylistImportDialog: View {
         failure = nil
         done = 0
         total = 0
-        // On the main actor throughout: the progress counters and the outcome are
-        // view state, and the searches are network calls that suspend anyway.
+        finishedSongs = []
+        searching = nil
+        // On the main actor throughout: the progress counters, the song list and the outcome
+        // are view state, changed one update after another, and the searches are network calls
+        // that suspend anyway.
         Task { @MainActor in
             do {
-                let result = try await SpotifyImport.run(source: from, link: pasted) { soFar, all in
-                    done = soFar
-                    total = all
+                let result = try await SpotifyImport.run(source: from, link: pasted) { progress in
+                    done = progress.done
+                    total = progress.total
+                    if let song = progress.song {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                            if song.state == .searching {
+                                searching = song
+                            } else {
+                                finishedSongs.append(song)
+                                if searching?.index == song.index { searching = nil }
+                            }
+                        }
+                    }
                 }
                 outcome = result
                 onImported()
@@ -367,97 +388,251 @@ struct ImportLinkField: View {
     }
 }
 
-/// The app's mark on one side, Blazify's on the other, and the songs crossing between them.
+/// Blazify's flame in a round window that fills with a moving amber wave as the songs come in.
 ///
-/// They start level. As songs arrive the weight shifts: Blazify grows, the app settles back,
-/// and both glow while the work is going on. When it finishes the glow stops, which is how
-/// the picture says "done" without a word.
-private struct ImportTravellingSongs: View {
+/// The app the list comes from sits on the rim and drips notes into it. Where the wave covers
+/// the flame the flame turns white, so it still reads when the window is full; at the end the
+/// wave calms and a tick pops onto the edge.
+private struct ImportFillingFlame: View {
     @Environment(\.palette) private var palette
     let source: ImportSource
-    let running: Bool
+    let reading: Bool
     let finished: Bool
     let fraction: Double
 
-    private let base: CGFloat = 56
+    private let circle: CGFloat = 104
+    private let badge: CGFloat = 32
 
     var body: some View {
-        let shift: Double = finished ? 1 : fraction
-        let appSize = base * CGFloat(1 - 0.18 * shift)
-        let blazifySize = base * CGFloat(1 + 0.20 * shift)
+        let level: CGFloat = finished ? 1 : (reading ? 0.05 : 0.08 + 0.92 * CGFloat(fraction))
+        // The wave's height as a share of the window's radius: it calms once all are in.
+        let amplitude: CGFloat = 0.09 * (finished ? 0.35 : 1)
+        let flame = circle * 0.715
 
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !running)) { timeline in
+        TimelineView(.animation) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
-            // One slow breath for the glow, one lap of the gap for the notes.
-            let pulse = 0.5 + 0.5 * sin(time * 2 * .pi / 1.4)
-            let lap = (time / 2.2).truncatingRemainder(dividingBy: 1)
+            let phase = CGFloat((time / 2.4).truncatingRemainder(dividingBy: 1)) * 2 * .pi
+            let drip = (time / 1.4).truncatingRemainder(dividingBy: 1)
 
-            HStack(spacing: 0) {
-                badge(size: appSize, glow: running ? 0.45 + 0.55 * pulse : 0, colour: source.colour) {
-                    Image(bundleImage: source.logo)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: appSize, height: appSize)
-                        .clipShape(Circle())
-                }
-
-                notes(lap: lap)
-                    .frame(height: base)
-                    .padding(.horizontal, 6)
-
-                badge(size: blazifySize, glow: running ? 0.45 + 0.55 * (1 - pulse) : 0,
-                      colour: palette.accent) {
-                    // The flame sits inside its own margin, so it is drawn a little larger
-                    // to stand level with the other mark.
-                    Image(bundleImage: "blaze_logo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: blazifySize * 1.22, height: blazifySize * 1.22)
-                }
+            ZStack {
+                Circle().fill(palette.onSurface.opacity(0.06))
+                ImportWave(level: level, amplitude: amplitude, phase: phase * 0.75 + 2)
+                    .fill(LinearGradient(colors: [source.colour.opacity(0.55), source.colour.opacity(0.3)],
+                                         startPoint: .top, endPoint: .bottom))
+                ImportWave(level: level, amplitude: amplitude, phase: phase)
+                    .fill(LinearGradient(colors: [Blaze.amber.opacity(0.92), Blaze.orange.opacity(0.95)],
+                                         startPoint: .top, endPoint: .bottom))
+                // The flame sits inside its own margin in the image, so it is drawn larger
+                // than the window's half-width to fill it the way the logo does elsewhere.
+                Image(bundleImage: "blaze_logo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: flame, height: flame)
+                Image(bundleImage: "blaze_logo_white")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: flame, height: flame)
+                    .mask(ImportWave(level: level, amplitude: amplitude, phase: phase)
+                        .frame(width: circle, height: circle))
             }
+            .frame(width: circle, height: circle)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(palette.onSurface.opacity(0.12), lineWidth: 1.5))
+            .overlay(alignment: .topLeading) {
+                if !finished { notes(drip: drip) }
+            }
+            .animation(.spring(response: 1.4, dampingFraction: 1), value: level)
+            .animation(.easeInOut(duration: 0.6), value: amplitude)
         }
-        .frame(height: base * 1.6)
-        .animation(.easeInOut(duration: 0.6), value: shift)
+        .frame(width: circle, height: circle)
+        // The app's mark on the rim, the notes leaving it.
+        .overlay(alignment: .topLeading) {
+            Image(bundleImage: source.logo)
+                .resizable()
+                .scaledToFill()
+                .frame(width: badge, height: badge)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(palette.surfaceHigh, lineWidth: 2))
+                .offset(x: -badge * 0.3, y: -badge * 0.3)
+        }
+        // At the end a tick pops onto the edge.
+        .overlay(alignment: .bottomTrailing) {
+            ZStack {
+                Circle().fill(palette.surfaceHigh)
+                Circle().fill(Blaze.amber).padding(2.5)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 13, weight: .heavy))
+                    .foregroundStyle(Color(hex: 0x2A1700))
+            }
+            .frame(width: 28, height: 28)
+            .scaleEffect(finished ? 1 : 0.001)
+            .animation(.spring(response: 0.45, dampingFraction: 0.5), value: finished)
+        }
+        .padding(.top, badge * 0.3)
+        .padding(.leading, badge * 0.3)
     }
 
-    /// Nothing is drawn between the two marks but the songs on their way across.
-    private func notes(lap: Double) -> some View {
-        Canvas { context, canvas in
-            guard running else { return }
-            let count = 5
-            for index in 0..<count {
-                // Each note starts a fifth of a lap after the one before it, so they
-                // arrive one at a time rather than in a clump.
-                let position = CGFloat((lap + Double(index) / Double(count))
-                    .truncatingRemainder(dividingBy: 1))
-                let lift = sin(position * .pi)
-                let radius = 2.5 + 2 * lift
-                let fade = max(0, min(1, 1 - abs(position - 0.5) * 1.6))
-                // A fixed wobble per note, so they do not all fly the same arc.
-                let wobble = 0.6 + 0.4 * CGFloat(index * 7 % 5) / 4
-                let centre = CGPoint(
-                    x: position * canvas.width,
-                    y: canvas.height / 2 - lift * canvas.height * 0.22 * wobble)
-                let dot = Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius,
-                                                 width: radius * 2, height: radius * 2))
-                context.fill(dot, with: .color((index % 2 == 0 ? palette.accent : source.colour)
-                    .opacity(Double(fade))))
+    /// Notes dripping from the app's mark on the rim into the window.
+    private func notes(drip: Double) -> some View {
+        Canvas { context, size in
+            // The middle of the app's mark, which sits a little outside the window's corner.
+            let from = CGPoint(x: badge * 0.2, y: badge * 0.2)
+            let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+            for index in 0..<3 {
+                let u = (drip + Double(index) / 3).truncatingRemainder(dividingBy: 1)
+                // Quick to leave, slow to land.
+                let eased = 1 - pow(1 - u, 3)
+                let point = CGPoint(x: from.x + (centre.x - from.x) * eased * 0.75,
+                                    y: from.y + (centre.y - from.y) * eased * 0.9)
+                let fade = sin(Double.pi * u)
+                let side = 15 * (0.7 + 0.3 * fade)
+                // From the app's colour to Blazify's amber on the way in.
+                for (colour, weight) in [(source.colour, 1 - u), (Blaze.amber, u)] {
+                    var layer = context
+                    layer.opacity = fade * weight
+                    layer.draw(Text(Image(systemName: "music.note"))
+                        .font(.system(size: side, weight: .bold))
+                        .foregroundColor(colour), at: point)
+                }
             }
+        }
+        .frame(width: circle, height: circle)
+        .allowsHitTesting(false)
+    }
+}
+
+/// The surface of the wave in the import window: flat at `level` (0 empty, 1 full), rippled by
+/// `amplitude` (a share of the radius) and moved along by `phase`.
+private struct ImportWave: Shape {
+    var level: CGFloat
+    var amplitude: CGFloat
+    var phase: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(level, amplitude) }
+        set {
+            level = newValue.first
+            amplitude = newValue.second
         }
     }
 
-    private func badge<Content: View>(size: CGFloat, glow: Double, colour: Color,
-                                      @ViewBuilder content: () -> Content) -> some View {
-        ZStack {
-            if glow > 0.01 {
-                Circle()
-                    .fill(RadialGradient(colors: [colour.opacity(0.38 * glow), .clear],
-                                         center: .center, startRadius: 0, endRadius: size * 0.78))
-                    .frame(width: size * 1.55, height: size * 1.55)
-            }
-            content()
+    func path(in rect: CGRect) -> Path {
+        let r = min(rect.width, rect.height) / 2
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let surface = c.y + r - level * 2 * r
+        let amp = r * amplitude
+        var path = Path()
+        path.move(to: CGPoint(x: c.x - r, y: c.y + r))
+        var x = -r
+        while x <= r {
+            path.addLine(to: CGPoint(x: c.x + x, y: surface + sin(x / r * 3 + phase) * amp))
+            x += r / 24
         }
-        .frame(width: size, height: size)
+        path.addLine(to: CGPoint(x: c.x + r, y: c.y + r))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The songs as they are looked for: a spinner while each is searched, then its cover with an
+/// amber tick when it is found here, or a grey cross when it is not. The newest stay in view
+/// and the older ones slide up and fade out at the top.
+private struct ImportSongList: View {
+    let finished: [SpotifyImport.Song]
+    let searching: SpotifyImport.Song?
+    let source: ImportSource
+    let rows: Int
+
+    private let rowHeight: CGFloat = 52
+
+    var body: some View {
+        let shown: [SpotifyImport.Song] = finished + (searching.map { [$0] } ?? [])
+        // Once the list runs past the window, the oldest fade out at the top.
+        let stops: [Gradient.Stop] = shown.count > rows
+            ? [Gradient.Stop(color: .clear, location: 0), Gradient.Stop(color: .black, location: 0.35)]
+            : [Gradient.Stop(color: .black, location: 0), Gradient.Stop(color: .black, location: 1)]
+        return ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                LazyVStack(spacing: 0) {
+                    ForEach(shown) { song in
+                        ImportSongRow(song: song, source: source, height: rowHeight)
+                            .id(song.index)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+            }
+            .scrollDisabled(true)
+            .frame(height: rowHeight * CGFloat(rows))
+            .mask(LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom))
+            .onChange(of: shown.count) {
+                guard let last = shown.last else { return }
+                withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo(last.index, anchor: .bottom) }
+            }
+        }
+    }
+}
+
+private struct ImportSongRow: View {
+    @Environment(\.palette) private var palette
+    let song: SpotifyImport.Song
+    let source: ImportSource
+    let height: CGFloat
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(source.colour.opacity(0.16))
+                Image(systemName: "music.note")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(song.state == .missing ? palette.onSurfaceVariant : source.colour)
+                if let thumbnail = song.thumbnail {
+                    RemoteImage(url: thumbnail, size: 40, logo: false) { Color.clear }
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: song.title)
+                    .font(.blaze(14))
+                    .foregroundStyle(palette.onSurface)
+                Text(verbatim: song.artists)
+                    .font(.blaze(12))
+                    .foregroundStyle(palette.onSurfaceVariant)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            ZStack {
+                switch song.state {
+                case .searching:
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(Blaze.amber)
+                case .found:
+                    ZStack {
+                        Circle().fill(Blaze.amber)
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .heavy))
+                            .foregroundStyle(Color(hex: 0x2A1700))
+                    }
+                    .frame(width: 22, height: 22)
+                    .transition(.scale(scale: 0.2).combined(with: .opacity))
+                case .missing:
+                    ZStack {
+                        Circle().fill(palette.onSurface.opacity(0.12))
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(palette.onSurfaceVariant)
+                    }
+                    .frame(width: 22, height: 22)
+                    .transition(.scale(scale: 0.2).combined(with: .opacity))
+                }
+            }
+            .frame(width: 24, height: 24)
+        }
+        .frame(height: height)
     }
 }
 

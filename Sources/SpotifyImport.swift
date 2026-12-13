@@ -28,6 +28,27 @@ enum SpotifyImport {
         var matched: Int { songs.count }
     }
 
+    /// How far along an import is, and the song this update is about, so the screen can list
+    /// them as they come in.
+    struct Progress {
+        let done: Int
+        let total: Int
+        var song: Song? = nil
+    }
+
+    /// One song of the list: being looked for, found (with its cover here) or not found.
+    struct Song: Identifiable, Equatable {
+        let index: Int
+        let title: String
+        let artists: String
+        let state: SongState
+        var thumbnail: URL? = nil
+
+        var id: Int { index }
+    }
+
+    enum SongState { case searching, found, missing }
+
     enum Failure: LocalizedError {
         case notSignedIn
         case playlistNotCreated
@@ -41,17 +62,22 @@ enum SpotifyImport {
     }
 
     /// Reads the link, finds each song here, and keeps them as a new playlist on
-    /// the account. `onProgress` is called as each search finishes.
+    /// the account. `onProgress` is called as each search starts and as it finishes.
     static func run(
         source: ImportSource,
         link: String,
-        onProgress: (_ done: Int, _ total: Int) -> Void = { _, _ in }
+        onProgress: (Progress) -> Void = { _ in }
     ) async throws -> Outcome {
         guard Auth.shared.isLoggedIn else { throw Failure.notSignedIn }
 
         let playlist = try await PlaylistSources.read(source, link: link)
         // A YouTube Music list needs no search: its songs are added as they are.
         var found: [Track?] = playlist.ready.map { Optional($0) }
+        for (index, item) in playlist.ready.enumerated() {
+            let song = Song(index: index, title: item.title, artists: item.artist, state: .found,
+                            thumbnail: item.thumbnailURL)
+            onProgress(Progress(done: index + 1, total: playlist.ready.count, song: song))
+        }
         if playlist.ready.isEmpty {
             found = try await search(playlist.tracks, onProgress: onProgress)
         }
@@ -80,16 +106,25 @@ enum SpotifyImport {
     /// requests in one breath, which is how a client starts being refused.
     private static func search(
         _ tracks: [SpotifyPlaylist.Track],
-        onProgress: (_ done: Int, _ total: Int) -> Void
+        onProgress: (Progress) -> Void
     ) async throws -> [Track?] {
         var found = [Track?](repeating: nil, count: tracks.count)
+        // Counted here only, on the main actor, as each search hands back its answer: the
+        // four running at once never touch it themselves.
         var done = 0
-        onProgress(0, tracks.count)
+        let total = tracks.count
+        onProgress(Progress(done: 0, total: total))
+        func started(_ index: Int) {
+            let track = tracks[index]
+            onProgress(Progress(done: done, total: total, song: Song(
+                index: index, title: track.title, artists: track.artists, state: .searching)))
+        }
 
         await withTaskGroup(of: (Int, Track?).self) { group in
             var next = 0
             while next < min(atOnce, tracks.count) {
                 let index = next, track = tracks[next]
+                started(index)
                 group.addTask {
                     let song = await Self.match(track)
                     return (index, song)
@@ -99,10 +134,14 @@ enum SpotifyImport {
             while let (index, match) = await group.next() {
                 found[index] = match
                 done += 1
-                onProgress(done, tracks.count)
+                let track = tracks[index]
+                onProgress(Progress(done: done, total: total, song: Song(
+                    index: index, title: track.title, artists: track.artists,
+                    state: match == nil ? .missing : .found, thumbnail: match?.thumbnailURL)))
                 // One in, one out: the next search starts only as a slot frees up.
                 if next < tracks.count {
                     let index = next, track = tracks[next]
+                    started(index)
                     group.addTask {
                         let song = await Self.match(track)
                         return (index, song)

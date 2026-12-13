@@ -643,3 +643,4 @@
 "In the other app, open the playlist, tap Share, then Copy link. It has to be public." = "दूसरे ऐप में प्लेलिस्ट खोलें, शेयर पर टैप करें, फिर लिंक कॉपी करें। प्लेलिस्ट पब्लिक होनी चाहिए।";
 "Link from %@. Tap Import to bring it over." = "%@ का लिंक। लाने के लिए इंपोर्ट करें पर टैप करें।";
 "This isn't a playlist or album link from one of these apps." = "यह इनमें से किसी ऐप की प्लेलिस्ट या एल्बम का लिंक नहीं है।";
+"%lld of %lld checked" = "%2$lld में से %1$lld जाँचे गए";
