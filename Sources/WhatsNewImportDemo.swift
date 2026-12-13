@@ -50,8 +50,7 @@ extension WhatsNewDemos {
             let fh: CGFloat = 22
             let bw: CGFloat = 50
             let fw = w - 32 - bw - 3
-            ctx.wnPill(c.panel.wnFade(first), 16, fy, fw, fh)
-            ctx.fill(Path(CGRect(x: 16 + fw - fh / 2, y: fy, width: fh / 2, height: fh)), with: .color(c.panel.wnFade(first)))
+            halfPill(&ctx, c.panel.wnFade(first), 16, fy, fw, fh, roundLeft: true)
             if found > 0 {
                 roundMark(&ctx, importLogos[0], 28, fy + fh / 2, 6.5 * min(found, 1.15), c.panel, first)
             } else {
@@ -67,8 +66,7 @@ extension WhatsNewDemos {
             let ready = demoSeg(t, 0.24, 0.28)
             let tap = demoPress(demoSeg(t, 0.32, 0.38))
             let button = (ready > 0.5 ? c.accent : c.line).wnFade(first * (1 - 0.15 * tap))
-            ctx.wnPill(button, bx, fy, bw, fh)
-            ctx.fill(Path(CGRect(x: bx, y: fy, width: fh / 2, height: fh)), with: .color(button))
+            halfPill(&ctx, button, bx, fy, bw, fh, roundLeft: false)
             ctx.wnCentredText(action, bx + bw / 2, fy + fh / 2, 7.5, (ready > 0.5 ? c.onAccent : c.inkSoft).wnFade(first))
 
             let k = demoEase(demoSeg(t, 0.26, 0.32))
@@ -123,6 +121,21 @@ extension WhatsNewDemos {
                 }
             }
         }
+    }
+
+    /// The field (round on the left) or the Import button (round on the right) in one shape, so a
+    /// see-through colour has no darker strip where two shapes would overlap. The inner edge keeps
+    /// a small corner, as in the dialog.
+    private static func halfPill(_ ctx: inout GraphicsContext, _ color: Color, _ x: CGFloat, _ y: CGFloat,
+                                 _ w: CGFloat, _ h: CGFloat, roundLeft: Bool) {
+        let round = h / 2
+        let inner = h * 0.14
+        let shape = UnevenRoundedRectangle(cornerRadii: RectangleCornerRadii(
+            topLeading: roundLeft ? round : inner,
+            bottomLeading: roundLeft ? round : inner,
+            bottomTrailing: roundLeft ? inner : round,
+            topTrailing: roundLeft ? inner : round))
+        ctx.fill(shape.path(in: CGRect(x: x, y: y, width: w, height: h)), with: .color(color))
     }
 
     /// One app's mark as a round coin with a thin ring of `ring` around it.
