@@ -813,3 +813,8 @@
 
 /* Wrapped makes the year video: the Home card's Video */
 "Video" = "Video";
+
+/* Wrapped card: the ✕ asks before hiding it for the year */
+"Hide Wrapped for this year?" = "Hide Wrapped for this year?";
+"The Wrapped card goes from Home until next December. You can bring it back in Settings › Content › Show Wrapped card." = "The Wrapped card goes from Home until next December. You can bring it back in Settings › Content › Show Wrapped card.";
+"Hide" = "Hide";

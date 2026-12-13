@@ -291,6 +291,8 @@ struct WrappedHomeSlot: View {
     /// The card's Video: Wrapped opens on its last page with the year video maker up.
     @State private var openWithVideo = false
     @State private var hiddenNote = false
+    /// The card's ✕ asks first: once hidden it stays gone for the year.
+    @State private var confirmHide = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -306,7 +308,7 @@ struct WrappedHomeSlot: View {
                         openWithVideo = true
                         open = true
                     },
-                    onHide: hide)
+                    onHide: { confirmHide = true })
                     .transition(.opacity)
                     .task {
                         await store.prepare()
@@ -329,6 +331,12 @@ struct WrappedHomeSlot: View {
         }
         .animation(.easeInOut(duration: 0.3), value: store.showsCard)
         .animation(.easeInOut(duration: 0.3), value: hiddenNote)
+        .alert("Hide Wrapped for this year?", isPresented: $confirmHide) {
+            Button("Hide", role: .destructive) { hide() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The Wrapped card goes from Home until next December. You can bring it back in Settings › Content › Show Wrapped card.")
+        }
         .fullScreenCover(isPresented: $open, onDismiss: { openWithVideo = false }) {
             WrappedView(player: player, startWithVideo: openWithVideo) { open = false }
                 .environment(\.palette, palette)

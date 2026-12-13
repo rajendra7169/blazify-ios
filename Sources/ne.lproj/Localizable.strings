@@ -813,3 +813,8 @@
 
 /* Wrapped makes the year video: the Home card's Video */
 "Video" = "भिडियो";
+
+/* Wrapped card: the ✕ asks before hiding it for the year */
+"Hide Wrapped for this year?" = "यो वर्षका लागि Wrapped लुकाउने?";
+"The Wrapped card goes from Home until next December. You can bring it back in Settings › Content › Show Wrapped card." = "Wrapped कार्ड अर्को डिसेम्बरसम्म गृहबाट हट्छ। सेटिङ › सामग्री › Wrapped कार्ड देखाउनुहोस् मा गएर फेरि ल्याउन सकिन्छ।";
+"Hide" = "लुकाउनुहोस्";
