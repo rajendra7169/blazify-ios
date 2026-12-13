@@ -63,7 +63,7 @@ struct WhatsNewRelease {
 /// `releases` and its strings, nothing else.
 ///
 /// The iPhone app numbers its versions on its own, so each Android release's cards sit under
-/// the iPhone version that brings them: Android 9.19.0 is 0.5.0 here and 9.20.0 is 0.6.0.
+/// the iPhone version that brings them: Android 9.19.0 is 0.5.0 here, and 0.6.0 brings 9.20.0 to 9.22.0.
 enum WhatsNewCatalog {
     /// At most this many new-feature cards, however many versions were skipped.
     static let maxNew = 9
@@ -73,29 +73,13 @@ enum WhatsNewCatalog {
 
     /// Newest first.
     static let releases: [WhatsNewRelease] = [
-        WhatsNewRelease(version: "0.8.0", entries: [
-            WhatsNewEntry(id: "any_lyrics_video",
-                          heading: "A video from *any lyrics*",
-                          description: "Lyrics without timing, like most Nepali and Hindi songs, can become a video too. Move the part until the words match the singing.",
-                          demo: .lyricVideo, icon: "film", kind: .improved),
-            WhatsNewEntry(id: "wrapped_button",
-                          heading: "*Wrapped* is one tap away",
-                          description: "The Wrapped button on the greeting card opens your year, and closing the Wrapped card now asks first.",
-                          demo: .wrapped, icon: "party.popper", kind: .improved),
-            WhatsNewEntry(id: "long_words",
-                          heading: "Library fits *long words*",
-                          description: "In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title.",
-                          demo: .tapIcon, icon: "books.vertical", kind: .fixed),
-        ]),
-        WhatsNewRelease(version: "0.7.0", entries: [
+        // Everything since 0.5.0 (Android 9.20.0 to 9.22.0) arrives in this one version, so its
+        // cards are the nine that matter most.
+        WhatsNewRelease(version: "0.6.0", entries: [
             WhatsNewEntry(id: "lyric_video",
                           heading: "Lyrics as a *video*",
                           description: "Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them.",
                           demo: .lyricVideo, icon: "film"),
-            WhatsNewEntry(id: "playlist_import",
-                          heading: "Bring playlists from *any app*",
-                          description: "Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song.",
-                          demo: .playlistImport, icon: "text.badge.plus"),
             WhatsNewEntry(id: "wrapped",
                           heading: "Your year, *Wrapped*",
                           description: "Your top songs play as one flowing mix and every page moves with the beat. Open it from the card on Home.",
@@ -104,20 +88,14 @@ enum WhatsNewCatalog {
                           heading: "Your year as a *video*",
                           description: "30 seconds of your top five with their real sound and lyrics. Share it from the greeting card.",
                           demo: .yearVideo, icon: "play.rectangle.on.rectangle"),
-            WhatsNewEntry(id: "together_page",
-                          heading: "A new *Blaze Together*",
-                          description: "Host or join in one switch, paste a code or link, and see who is listening at a glance.",
-                          demo: .together, icon: "person.3", kind: .improved),
-            WhatsNewEntry(id: "fewer_stops",
-                          heading: "*Fewer stops*, more music",
-                          description: "Downloads keep their covers offline, damaged copies are fetched again, and quick taps no longer stop a song.",
-                          demo: .keepsPlaying, icon: "music.note.list", kind: .fixed),
-            WhatsNewEntry(id: "report_problem",
-                          heading: "Reports that *explain themselves*",
-                          description: "One tap says what went wrong, and the report carries what is needed to fix it, nothing private.",
-                          demo: .report, icon: "ladybug", kind: .improved),
-        ]),
-        WhatsNewRelease(version: "0.6.0", entries: [
+            WhatsNewEntry(id: "playlist_import",
+                          heading: "Bring playlists from *any app*",
+                          description: "Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song.",
+                          demo: .playlistImport, icon: "text.badge.plus"),
+            WhatsNewEntry(id: "radio_player",
+                          heading: "A *vintage radio* plays your songs",
+                          description: "A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume.",
+                          demo: .playerDesigns, icon: "radio"),
             WhatsNewEntry(id: "spatial_sound",
                           heading: "*3D sound* moves the song around you",
                           description: "Surround places it on speakers round you, 8D circles your head. Find it in Settings › Playback.",
@@ -126,22 +104,14 @@ enum WhatsNewCatalog {
                           heading: "*Search* works with no connection",
                           description: "It finds your downloaded, cached and local songs by title, artist or album.",
                           demo: .searchOffline, icon: "magnifyingglass"),
-            WhatsNewEntry(id: "radio_player",
-                          heading: "A *vintage radio* plays your songs",
-                          description: "A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume.",
-                          demo: .playerDesigns, icon: "radio"),
-            WhatsNewEntry(id: "trending_country",
-                          heading: "*Trending* follows your country",
-                          description: "Charts and a new shelf on Home show what is popular where you live.",
-                          demo: .trending, icon: "chart.line.uptrend.xyaxis", kind: .improved),
-            WhatsNewEntry(id: "keeps_playing",
-                          heading: "Up next *matches your mood*",
-                          description: "A song from Home is followed by more in its language and style, and music keeps playing when a list ends.",
+            WhatsNewEntry(id: "together_page",
+                          heading: "A new *Blaze Together*",
+                          description: "Host or join in one switch, paste a code or link, and see who is listening at a glance.",
+                          demo: .together, icon: "person.3", kind: .improved),
+            WhatsNewEntry(id: "fewer_stops",
+                          heading: "*Fewer stops*, more music",
+                          description: "Downloads keep their covers offline, damaged copies are fetched again, and quick taps no longer stop a song.",
                           demo: .keepsPlaying, icon: "music.note.list", kind: .fixed),
-            WhatsNewEntry(id: "video_art_finder",
-                          heading: "*Video Art* finds the real music video",
-                          description: "No more covers, live or lyric uploads when the song's own video exists.",
-                          demo: .videoArt, icon: "play.rectangle", kind: .fixed),
         ]),
         WhatsNewRelease(version: "0.5.0", entries: [
             WhatsNewEntry(id: "accounts",
