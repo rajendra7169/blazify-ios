@@ -31,19 +31,38 @@ private enum WrappedWall {
     static let stagger: CGFloat = 34
     static let tilt: CGFloat = -9
     static let textZone: CGFloat = 220
+    /// How far the wall drifts each way along its columns, and how long one way takes.
+    static let drift: CGFloat = 18
+    static let driftPeriod: Double = 14
+    /// Extra wall drawn past every edge of the card, so the drift never reaches a bare edge.
+    static let margin: CGFloat = 24
+    /// The drift runs along the tilted columns.
+    static let driftX: CGFloat = sin(-tilt * .pi / 180)
+    static let driftY: CGFloat = cos(-tilt * .pi / 180)
+
+    /// The wall keeps still where motion costs more than it gives: phones under 3 GB or with four
+    /// cores or fewer, Low Power Mode, and Reduce Motion.
+    @MainActor static func keepsStill() -> Bool {
+        let info = ProcessInfo.processInfo
+        return info.physicalMemory < 3 * 1024 * 1024 * 1024
+            || info.activeProcessorCount <= 4
+            || info.isLowPowerModeEnabled
+            || UIAccessibility.isReduceMotionEnabled
+    }
 
     /// The last wall drawn, so the card coming back into view shows it at once.
     @MainActor static var last: (key: String, image: UIImage)?
 
     /// Tiles in staggered columns, tilted, starting a little left of where the words end so the
     /// fade runs over them, and reaching past every edge so no corner of the card shows through.
-    static func draw(_ images: [UIImage], size: CGSize, scale: CGFloat, placeholder: UIColor) -> UIImage {
+    static func draw(_ images: [UIImage], size: CGSize, scale: CGFloat, placeholder: UIColor,
+                     margin: CGFloat = 0) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let cg = context.cgContext
             let step = tile + gap
-            let left = textZone - 110
+            let left = textZone - 110 + margin
             // The tilt turns the grid about the card's centre; this much extra on each side keeps it covering.
             let spread = size.height * 0.6 + step
             let cols = Int(((size.width - left + spread) / step).rounded(.up)) + 1
@@ -101,6 +120,7 @@ struct WrappedHomeCard: View {
     @Environment(\.palette) private var appPalette
     @State private var size: CGSize = .zero
     @State private var wall: UIImage?
+    @State private var drifting = false
 
     var body: some View {
         let palette = WrappedPalette.of(dark: appPalette.dark)
@@ -110,8 +130,20 @@ struct WrappedHomeCard: View {
         ZStack(alignment: .bottomLeading) {
             container
             if let wall {
-                Image(uiImage: wall)
-                    .resizable()
+                // The wall drifts slowly along its columns. Only the finished picture moves:
+                // nothing is drawn again and the card's body is not run per frame.
+                let shift: CGFloat = drifting ? WrappedWall.drift : -WrappedWall.drift
+                Color.clear
+                    .overlay(alignment: .topLeading) {
+                        Image(uiImage: wall)
+                            .offset(x: -WrappedWall.margin + shift * WrappedWall.driftX,
+                                    y: -WrappedWall.margin + shift * WrappedWall.driftY)
+                            .animation(drifting
+                                       ? .easeInOut(duration: WrappedWall.driftPeriod).repeatForever(autoreverses: true)
+                                       : nil,
+                                       value: drifting)
+                    }
+                    .allowsHitTesting(false)
                     .transition(.opacity.animation(.easeInOut(duration: 0.4)))
             }
             // The wall fades out where the words are: solid behind them, gone at the right.
@@ -205,8 +237,19 @@ struct WrappedHomeCard: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        // The whole card opens Wrapped; the ✕ and Open keep their own taps.
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture(perform: onOpen)
         .padding(16)
         .task(id: wallKey) { await drawWall() }
+        .onAppear {
+            if !WrappedWall.keepsStill() { drifting = true }
+        }
+        .onDisappear {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { drifting = false }
+        }
     }
 
     private var statLine: String {
@@ -241,10 +284,12 @@ struct WrappedHomeCard: View {
             if Task.isCancelled { return }
         }
         let placeholder = UIColor(appPalette.onSurface.opacity(appPalette.dark ? 0.07 : 0.06))
-        let drawSize = size
+        // Drawn bigger than the card by a margin on every side, so the drift never shows an edge.
+        let margin = WrappedWall.margin
+        let drawSize = CGSize(width: size.width + 2 * margin, height: size.height + 2 * margin)
         let scale = UIScreen.main.scale
         let drawn = await Task.detached(priority: .utility) {
-            WrappedWall.draw(images, size: drawSize, scale: scale, placeholder: placeholder)
+            WrappedWall.draw(images, size: drawSize, scale: scale, placeholder: placeholder, margin: margin)
         }.value
         if Task.isCancelled { return }
         if !images.isEmpty { WrappedWall.last = (key, drawn) }

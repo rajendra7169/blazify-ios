@@ -172,6 +172,24 @@ final class WrappedStore: ObservableObject {
         UserDefaults.standard.set(seenYear, forKey: "wrappedSeenYear")
     }
 
+    /// The card's ✕: the card goes for this year and Settings › Content › Show Wrapped card reads
+    /// off, so the switch and the card always agree and the switch brings it back.
+    func hideCard() {
+        markSeen()
+        showCardPref = false
+    }
+
+    /// Settings › Content › Show Wrapped card reads what Home shows: on while the card is up (not
+    /// hidden this year, or asked for), off once its ✕ was tapped. Turning it off hides the card
+    /// for the year, as the ✕ does.
+    var cardSwitch: Bool {
+        get { showCardPref || seenYear != WrappedYear.year() }
+        set {
+            showCardPref = newValue
+            if !newValue { markSeen() }
+        }
+    }
+
     // MARK: Counting the year
 
     func prepare() async {

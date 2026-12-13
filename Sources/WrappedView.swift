@@ -85,6 +85,9 @@ struct WrappedView: View {
         .task {
             await store.prepare()
             if message == nil { message = WrappedMessage.pick(minutes: store.stats.totalMinutes) }
+            // Every song is looked up now, in the order the pages need them, then the rest of
+            // the year's top ten, which carry on when a page is lingered on.
+            audio.prime(pages.compactMap { store.trackMap[$0] } + store.stats.topSongs.prefix(10).map(\.id))
             playPage()
         }
         .onChange(of: page) { _, _ in playPage() }
@@ -129,8 +132,14 @@ struct WrappedView: View {
     }
 
     private func playPage() {
-        guard store.isDataReady, !store.trackMap.isEmpty, let page else { return }
-        audio.play(store.trackMap[page])
+        guard store.isDataReady, !store.trackMap.isEmpty else { return }
+        let current = page ?? pages.first
+        guard let current else { return }
+        audio.playTrack(store.trackMap[current])
+        // The next page's song waits buffered at its chorus, so the swipe fades straight in.
+        if let index = pages.firstIndex(of: current), index + 1 < pages.count {
+            audio.preload(store.trackMap[pages[index + 1]])
+        }
     }
 
     private func go(to kind: WrappedPageKind) {
@@ -216,7 +225,8 @@ struct WrappedView: View {
 
 /// Wrapped's place on Home: the card in season, and Wrapped itself over everything when opened.
 /// Closing Wrapped leaves the card on Home for the rest of the season, so it can be opened again;
-/// the card's own ✕ hides it for the year, and Settings › Content brings it back.
+/// the card's own ✕ hides it for the year and turns off Settings › Content › Show Wrapped card,
+/// which brings it back.
 struct WrappedHomeSlot: View {
     @ObservedObject var player: Player
     @Environment(\.palette) private var palette
@@ -236,7 +246,12 @@ struct WrappedHomeSlot: View {
                     onOpen: { open = true },
                     onHide: hide)
                     .transition(.opacity)
-                    .task { await store.prepare() }
+                    .task {
+                        await store.prepare()
+                        // Only the first songs' streams and chorus points are looked up here, no
+                        // audio, so Wrapped's music starts the moment it opens.
+                        WrappedAudio.warm(Array(WrappedPageKind.allCases.compactMap { store.trackMap[$0] }.prefix(2)))
+                    }
             } else if hiddenNote {
                 Text("Found in Settings > Content")
                     .font(.blaze(13, .semibold))
@@ -267,7 +282,7 @@ struct WrappedHomeSlot: View {
     }
 
     private func hide() {
-        store.markSeen()
+        store.hideCard()
         hiddenNote = true
         Task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
