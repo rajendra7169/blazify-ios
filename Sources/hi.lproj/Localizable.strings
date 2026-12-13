@@ -770,3 +770,15 @@
 "Open the issue tracker" = "इश्यू ट्रैकर खोलें";
 "Copy it to the clipboard" = "क्लिपबोर्ड पर कॉपी करें";
 "Copy the Video Art log" = "वीडियो कवर का लॉग कॉपी करें";
+
+/* What's new in 0.7.0 */
+"Your year, *Wrapped*" = "आपका साल, *Wrapped*";
+"Your top songs play as one flowing mix and every page moves with the beat. Open it from the card on Home." = "आपके टॉप गाने एक बहते मिक्स की तरह बजते हैं और हर पेज बीट के साथ थिरकता है। इसे मुख्य स्थान के कार्ड से खोलें।";
+"Your year as a *video*" = "आपका साल *वीडियो में*";
+"30 seconds of your top five with their real sound and lyrics. Share it from the greeting card." = "आपके टॉप पाँच गानों के 30 सेकंड, असली आवाज़ और बोल के साथ। इसे स्वागत कार्ड से शेयर करें।";
+"A new *Blaze Together*" = "नया *Blaze Together*";
+"Host or join in one switch, paste a code or link, and see who is listening at a glance." = "एक स्विच से होस्ट करें या जुड़ें, कोड या लिंक पेस्ट करें, और एक नज़र में देखें कि कौन सुन रहा है।";
+"Reports that *explain themselves*" = "रिपोर्ट जो *खुद सब बताती हैं*";
+"One tap says what went wrong, and the report carries what is needed to fix it, nothing private." = "एक टैप में पता चलता है कि क्या गड़बड़ हुई, और रिपोर्ट में ठीक करने के लिए ज़रूरी जानकारी होती है, कुछ भी निजी नहीं।";
+"*Fewer stops*, more music" = "*कम रुकावटें*, ज़्यादा संगीत";
+"Downloads keep their covers offline, damaged copies are fetched again, and quick taps no longer stop a song." = "डाउनलोड किए गाने ऑफ़लाइन भी अपने कवर रखते हैं, खराब कॉपियाँ दोबारा लाई जाती हैं, और जल्दी-जल्दी टैप करने से अब गाना नहीं रुकता।";
