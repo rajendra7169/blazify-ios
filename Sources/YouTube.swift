@@ -476,8 +476,9 @@ enum YouTube {
 
         guard let formats = streaming["adaptiveFormats"] as? [[String: Any]] else { return nil }
 
-        // Track loudness for volume normalisation. In testing only ANDROID_VR
-        // reports it, so this quietly stays empty on the other clients.
+        // Track loudness for volume normalisation, when the source reports it
+        // (ANDROID_VR did; it is gone, refused as a bot). Otherwise it quietly
+        // stays empty.
         if let config = json["playerConfig"] as? [String: Any],
            let audio = config["audioConfig"] as? [String: Any],
            let db = audio["loudnessDb"] as? Double {

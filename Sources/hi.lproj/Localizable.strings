@@ -800,3 +800,7 @@
 "In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title." = "हिंदी और लंबे शब्दों वाली दूसरी भाषाओं में, पतले फ़ोन पर और बड़े अक्षरों के साथ, इंपोर्ट बटन शीर्षक के बगल में फ़िट होने के लिए छोटा हो जाता है।";
 /* Playback: a song waiting on a dead connection */
 "No network connection" = "नेटवर्क कनेक्शन नहीं है";
+
+/* Playback: stream sources without Android VR */
+"Fallback when visionOS is refused" = "visionOS के अस्वीकार होने पर विकल्प";
+"If the first source is refused, the next one is tried, so playback keeps working when YouTube changes something." = "पहला स्रोत अस्वीकार होने पर अगला आज़माया जाता है, ताकि YouTube कुछ बदले तब भी गाने चलते रहें।";

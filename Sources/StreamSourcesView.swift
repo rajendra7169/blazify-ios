@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Settings → Stream sources: the order
-/// InnerTube clients are tried when resolving a song's audio. Of the seven
-/// that exist, only three answer for music with a direct URL, so only those are here
-/// — the rest error, come back unplayable, or demand a login.
+/// InnerTube clients are tried when resolving a song's audio. Only the ones
+/// that answer for music with a direct URL are here — the rest error, come
+/// back unplayable, demand a login or (Android VR) are refused as bots.
 struct StreamSourcesView: View {
     @Environment(\.palette) private var palette
     @ObservedObject private var prefs = StreamPrefs.shared
@@ -39,10 +39,7 @@ struct StreamSourcesView: View {
                     Text("Tried in this order")
                         .foregroundStyle(palette.onSurfaceVariant)
                 } footer: {
-                    Text("If the first source is refused, the next one is tried, so "
-                         + "playback keeps working when YouTube changes something. "
-                         + "Android VR is the only source that reports track loudness, "
-                         + "which volume normalisation needs.")
+                    Text("If the first source is refused, the next one is tried, so playback keeps working when YouTube changes something.")
                         .foregroundStyle(palette.onSurfaceVariant)
                 }
             }

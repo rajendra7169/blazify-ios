@@ -800,3 +800,7 @@
 "In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title." = "In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title.";
 /* Playback: a song waiting on a dead connection */
 "No network connection" = "No network connection";
+
+/* Playback: stream sources without Android VR */
+"Fallback when visionOS is refused" = "Fallback when visionOS is refused";
+"If the first source is refused, the next one is tried, so playback keeps working when YouTube changes something." = "If the first source is refused, the next one is tried, so playback keeps working when YouTube changes something.";

@@ -2,11 +2,15 @@ import Combine
 import SwiftUI
 
 /// The InnerTube clients that can resolve an audio stream, ported from the
-/// Stream sources screen. Only these three answer for music with a direct,
+/// Stream sources screen. Only these answer for music with a direct,
 /// un-ciphered URL — TVHTML5 errors, WEB_REMIX comes back unplayable, and both
 /// creator clients demand a login, so they aren't offered.
+///
+/// ANDROID_VR was taken out on 2026-12-11, as on Android: tried alone on fresh
+/// songs, every version of it was refused with "Sign in to confirm you're not
+/// a bot", and a dead source costs a round trip on each song that reaches it.
+/// A stored order that still names it simply drops it.
 enum StreamClient: String, CaseIterable, Identifiable, Codable {
-    case androidVR = "ANDROID_VR"
     case visionOS = "VISIONOS"
     case ios = "IOS"
 
@@ -14,7 +18,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .androidVR: return String(localized: "Android VR")
         case .visionOS: return String(localized: "visionOS")
         case .ios: return String(localized: "iOS")
         }
@@ -22,16 +25,14 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
 
     var blurb: String {
         switch self {
-        case .androidVR: return String(localized: "Needs no token, and the only one that reports track loudness")
         case .visionOS: return String(localized: "Uncapped streams, no loudness data")
-        case .ios: return String(localized: "Fallback when the other two are refused")
+        case .ios: return String(localized: "Fallback when visionOS is refused")
         }
     }
 
     /// `X-Youtube-Client-Name`.
     var number: String {
         switch self {
-        case .androidVR: return "28"
         case .visionOS: return "101"
         case .ios: return "5"
         }
@@ -39,7 +40,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
 
     var version: String {
         switch self {
-        case .androidVR: return "1.62.27"
         case .visionOS: return "0.1"
         case .ios: return "20.10.4"
         }
@@ -47,7 +47,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
 
     var userAgent: String {
         switch self {
-        case .androidVR: return "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12; GB) gzip"
         case .visionOS, .ios: return YouTube.visionUA
         }
     }
@@ -55,11 +54,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
     /// The `context.client` block this client expects.
     var context: [String: Any] {
         switch self {
-        case .androidVR:
-            return ["clientName": rawValue, "clientVersion": version,
-                    "deviceMake": "Oculus", "deviceModel": "Quest 3",
-                    "osName": "Android", "osVersion": "12", "androidSdkVersion": 32,
-                    "hl": ContentPrefs.locale.hl, "gl": ContentPrefs.locale.gl]
         case .visionOS:
             return ["clientName": rawValue, "clientVersion": version,
                     "deviceMake": "Apple", "deviceModel": "RealityDevice14,1",
@@ -74,10 +68,9 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// The order stream clients are tried in. ANDROID_VR leads because it's the one
-/// that needs no proof-of-origin token and the only one that hands back the
-/// loudness the volume normalisation uses; the others are the fallback chain if
-/// YouTube ever refuses it.
+/// The order stream clients are tried in. VISIONOS leads: its address has no
+/// throttle gate, so it streams whole songs with no token or cipher; the others
+/// are the fallback chain if YouTube ever refuses it.
 final class StreamPrefs: ObservableObject {
     static let shared = StreamPrefs()
 
