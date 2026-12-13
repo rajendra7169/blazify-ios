@@ -450,20 +450,14 @@ enum RadioArt {
         ctx.fill(rr(grL, grT, grR - grL, grB - grT, grCorner),
                  with: .linearGradient(Gradient(colors: [c.grille, c.bottom]),
                                        startPoint: CGPoint(x: 0, y: grT), endPoint: CGPoint(x: 0, y: grB)))
-        // Each hole a round-capped point: one stroke for all of them.
+        // Plain circles rather than round-capped points: a zero-length line's round cap is
+        // where renderers differ most, and this layer is drawn once anyway.
         var rimDots = Path()
-        for p in rims {
-            rimDots.move(to: p)
-            rimDots.addLine(to: p)
-        }
+        for p in rims { rimDots.addEllipse(in: CGRect(x: p.x - hole / 2, y: p.y - hole / 2, width: hole, height: hole)) }
         var holeDots = Path()
-        for p in holes {
-            holeDots.move(to: p)
-            holeDots.addLine(to: p)
-        }
-        let dot = StrokeStyle(lineWidth: hole, lineCap: .round)
-        ctx.stroke(rimDots, with: .color(.white.opacity(0.14)), style: dot)
-        ctx.stroke(holeDots, with: .color(Radio.recess.opacity(0.92)), style: dot)
+        for p in holes { holeDots.addEllipse(in: CGRect(x: p.x - hole / 2, y: p.y - hole / 2, width: hole, height: hole)) }
+        ctx.fill(rimDots, with: .color(.white.opacity(0.14)))
+        ctx.fill(holeDots, with: .color(Radio.recess.opacity(0.92)))
         ctx.stroke(rr(grL, grT, grR - grL, grB - grT, grCorner),
                    with: .color(Radio.brassLight.opacity(0.45)), lineWidth: s * 0.005)
 
