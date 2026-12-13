@@ -58,8 +58,12 @@ struct LyricRangePanel: View {
                     if listener.playing { listener.stop() } else { listener.start(data, pause: session.request.pauseSong) }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: listener.playing ? "stop.fill" : "play.fill")
-                            .font(.system(size: 14))
+                        if listener.loading {
+                            ProgressView().controlSize(.small).tint(palette.onSurface)
+                        } else {
+                            Image(systemName: listener.playing ? "stop.fill" : "play.fill")
+                                .font(.system(size: 14))
+                        }
                         Text(listener.playing ? String(localized: "Stop") : String(localized: "Listen"))
                             .font(.system(size: 14, weight: .semibold))
                     }
@@ -80,6 +84,8 @@ struct LyricRangePanel: View {
         }
         .onAppear { from = kept.from; to = kept.to }
         .onChange(of: "\(kept.from)-\(kept.to)") { from = kept.from; to = kept.to }
+        // A new part stops what is playing; Listen again plays the new one.
+        .onChange(of: "\(data.songStart)-\(data.songEnd)") { listener.stop() }
         .onDisappear { listener.stop() }
     }
 
@@ -282,6 +288,8 @@ struct LyricRangeBar: View {
 @MainActor
 final class LyricListener: ObservableObject {
     @Published var playing = false
+    /// While the sound is being fetched.
+    @Published var loading = false
     @Published var head: Double = -1
     private var player: AVPlayer?
     private var task: Task<Void, Never>?
@@ -289,9 +297,12 @@ final class LyricListener: ObservableObject {
     func start(_ data: LyricVideoData, pause: (() -> Void)?) {
         stop()
         playing = true
+        loading = true
         task = Task { [weak self] in
-            guard let url = try? await LyricVideoMaker.listenFile(data), !Task.isCancelled, let self else {
-                self?.finish()
+            let url = try? await LyricVideoMaker.listenFile(data)
+            self?.loading = false
+            guard let url, !Task.isCancelled, let self else {
+                if !Task.isCancelled { self?.finish() }
                 return
             }
             pause?()
@@ -321,6 +332,7 @@ final class LyricListener: ObservableObject {
         player?.pause()
         player = nil
         head = -1
+        loading = false
         playing = false
     }
 }
