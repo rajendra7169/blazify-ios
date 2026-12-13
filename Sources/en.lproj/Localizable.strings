@@ -752,3 +752,21 @@
 /* What's new: the Radio player */
 "A *vintage radio* plays your songs" = "A *vintage radio* plays your songs";
 "A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume." = "A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume.";
+
+/* Report a problem */
+"Report a problem" = "Report a problem";
+"What's wrong?" = "What's wrong?";
+"No sound" = "No sound";
+"Songs won't play" = "Songs won't play";
+"Stops or skips by itself" = "Stops or skips by itself";
+"App closes or freezes" = "App closes or freezes";
+"Something else" = "Something else";
+"You don't need to write anything. The report carries your version and phone, how the sound is set up right now and the app's recent log, so the problem can be found from it alone. Links and accounts are left out, and nothing is sent unless you send it." = "You don't need to write anything. The report carries your version and phone, how the sound is set up right now and the app's recent log, so the problem can be found from it alone. Links and accounts are left out, and nothing is sent unless you send it.";
+"See everything that is sent" = "See everything that is sent";
+"Hide the details" = "Hide the details";
+"Report copied. Paste it in your message, nothing else needed." = "Report copied. Paste it in your message, nothing else needed.";
+"Report copied. Paste it into the description box." = "Report copied. Paste it into the description box.";
+"Send it as an email" = "Send it as an email";
+"Open the issue tracker" = "Open the issue tracker";
+"Copy it to the clipboard" = "Copy it to the clipboard";
+"Copy the Video Art log" = "Copy the Video Art log";

@@ -253,25 +253,10 @@ struct SettingsView: View {
                 .environment(\.palette, Palette(dark: theme.resolvedDark))
         }
         .sheet(isPresented: $showSpatial) { SpatialSoundSheet() }
-        .confirmationDialog(
-            "Report a problem",
-            isPresented: $showReport,
-            titleVisibility: .visible
-        ) {
-            // Email first: it is the only one of the three that asks nothing of
-            // somebody who just wants to say it is broken.
-            Button("Send it as an email") { BugReport.openEmail() }
-            Button("Open the issue tracker") { BugReport.openTracker() }
-            Button("Copy it to the clipboard") { BugReport.copyDetails() }
-            // The picture behind the player is the one thing that cannot be
-            // debugged from a desk: its log is what to paste into a report
-            // about it.
-            Button("Copy the Video Art log") { UIPasteboard.general.string = VideoArtLog.text }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            // Shown, not merely attached. Nothing about somebody's phone should
-            // leave without them having seen it first.
-            Text("Describe what happened and it goes with the details below, so nobody has to ask which version you are on.\n\n" + BugReport.details())
+        .sheet(isPresented: $showReport) {
+            ReportProblemView(player: player)
+                .preferredColorScheme(theme.preferredColorScheme)
+                .environment(\.palette, Palette(dark: theme.resolvedDark))
         }
         .sheet(isPresented: $showWhatsNew) {
             WhatsNewScreen()

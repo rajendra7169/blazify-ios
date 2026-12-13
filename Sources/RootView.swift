@@ -189,6 +189,8 @@ struct RootView: View {
         // Siri and Shortcuts leave a request rather than reaching into the
         // player directly; perform it once the app is up.
         .onAppear {
+            ProblemLog.install()
+            ProblemWatch.shared.start(player: player)
             performPendingRequest()
             PlayHistory.pruneOld()
             // One ask per launch: a new version first; the star only when none is on offer, and

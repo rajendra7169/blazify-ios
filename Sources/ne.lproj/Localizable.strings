@@ -752,3 +752,21 @@
 /* What's new: the Radio player */
 "A *vintage radio* plays your songs" = "एउटा *पुरानो रेडियो* ले तपाईंका गीत बजाउँछ";
 "A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume." = "नयाँ प्लेयर डिजाइन: झ्यालमा कभर, गीतसँगै सर्ने डायलको सुई, एउटा नब बजाउन र रोक्न अनि अर्को भोल्युमका लागि।";
+
+/* Report a problem */
+"Report a problem" = "समस्या बताउनुहोस्";
+"What's wrong?" = "के बिग्रियो?";
+"No sound" = "आवाज आएन";
+"Songs won't play" = "गीत बज्दैनन्";
+"Stops or skips by itself" = "आफैँ रोकिन्छ वा स्किप हुन्छ";
+"App closes or freezes" = "एप बन्द हुन्छ वा अड्किन्छ";
+"Something else" = "अरू केही";
+"You don't need to write anything. The report carries your version and phone, how the sound is set up right now and the app's recent log, so the problem can be found from it alone. Links and accounts are left out, and nothing is sent unless you send it." = "तपाईंले केही लेख्नु पर्दैन। रिपोर्टमा तपाईंको संस्करण र फोन, अहिले आवाज कसरी मिलाइएको छ र एपको हालको लग हुन्छ, त्यसैले यसैबाट समस्या पत्ता लगाउन सकिन्छ। लिङ्क र खाताहरू यसमा हुँदैनन्, र तपाईं आफैँ नपठाएसम्म केही पनि पठाइँदैन।";
+"See everything that is sent" = "पठाइने सबै जानकारी हेर्नुहोस्";
+"Hide the details" = "जानकारी लुकाउनुहोस्";
+"Report copied. Paste it in your message, nothing else needed." = "रिपोर्ट कपी भयो। यसलाई आफ्नो सन्देशमा टाँस्नुहोस्, अरू केही चाहिँदैन।";
+"Report copied. Paste it into the description box." = "रिपोर्ट कपी भयो। यसलाई विवरण बक्समा टाँस्नुहोस्।";
+"Send it as an email" = "इमेलबाट पठाउनुहोस्";
+"Open the issue tracker" = "इस्यू ट्र्याकर खोल्नुहोस्";
+"Copy it to the clipboard" = "क्लिपबोर्डमा कपी गर्नुहोस्";
+"Copy the Video Art log" = "भिडियो आर्टको लग कपी गर्नुहोस्";

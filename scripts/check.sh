@@ -138,6 +138,16 @@ else
 fi
 
 echo
+echo "Running the problem log test…"
+if "$SWIFTC" -o /tmp/blazify-problemlog Sources/ProblemLog.swift scripts/problemlog-test/main.swift 2>/dev/null; then
+    /tmp/blazify-problemlog | tail -1
+    [ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+else
+    echo "  could not build the test"
+    status=1
+fi
+
+echo
 if [ $status -eq 0 ]; then
     echo "Clean — no syntax errors. (Not a promise it builds: only Xcode type-checks.)"
 else

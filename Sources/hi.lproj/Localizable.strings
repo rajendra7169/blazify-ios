@@ -752,3 +752,21 @@
 /* What's new: the Radio player */
 "A *vintage radio* plays your songs" = "एक *पुराना रेडियो* बजाता है आपके गाने";
 "A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume." = "नया प्लेयर डिज़ाइन: खिड़की में कवर, गाने के साथ चलती डायल की सुई, एक नॉब चलाने और रोकने के लिए और दूसरा वॉल्यूम के लिए।";
+
+/* Report a problem */
+"Report a problem" = "समस्या बताएँ";
+"What's wrong?" = "क्या गड़बड़ है?";
+"No sound" = "आवाज़ नहीं आ रही";
+"Songs won't play" = "गाने नहीं चल रहे";
+"Stops or skips by itself" = "अपने आप रुक जाता है या स्किप हो जाता है";
+"App closes or freezes" = "ऐप बंद हो जाता है या अटक जाता है";
+"Something else" = "कुछ और";
+"You don't need to write anything. The report carries your version and phone, how the sound is set up right now and the app's recent log, so the problem can be found from it alone. Links and accounts are left out, and nothing is sent unless you send it." = "आपको कुछ भी लिखने की ज़रूरत नहीं है। रिपोर्ट में आपका वर्शन और फ़ोन, अभी साउंड कैसे सेट है और ऐप का हाल का लॉग होता है, ताकि सिर्फ़ इसी से समस्या का पता लगाया जा सके। लिंक और अकाउंट इसमें शामिल नहीं होते, और जब तक आप खुद न भेजें, कुछ भी नहीं भेजा जाता।";
+"See everything that is sent" = "भेजी जाने वाली पूरी जानकारी देखें";
+"Hide the details" = "जानकारी छिपाएँ";
+"Report copied. Paste it in your message, nothing else needed." = "रिपोर्ट कॉपी हो गई। इसे अपने मैसेज में पेस्ट करें, और कुछ नहीं चाहिए।";
+"Report copied. Paste it into the description box." = "रिपोर्ट कॉपी हो गई। इसे डिस्क्रिप्शन बॉक्स में पेस्ट करें।";
+"Send it as an email" = "ईमेल से भेजें";
+"Open the issue tracker" = "इश्यू ट्रैकर खोलें";
+"Copy it to the clipboard" = "क्लिपबोर्ड पर कॉपी करें";
+"Copy the Video Art log" = "वीडियो कवर का लॉग कॉपी करें";
