@@ -40,6 +40,9 @@ struct LyricVideoRequest: Identifiable {
     let selected: [Int]
     /// Opened straight from the lyrics screen: starts on choosing the part of the song.
     var direct = false
+    /// The lyrics came without times, and `lines` carry times spread over the song by
+    /// `LyricClip.estimated`.
+    var estimated = false
     /// Pauses the song playing in the app, so Listen is heard on its own.
     var pauseSong: (() -> Void)? = nil
 }
@@ -124,6 +127,25 @@ struct LyricClip: Equatable {
         if end - start < minLength { end = start + minLength }
         if duration > 0, end > duration { end = max(duration, lines[shown.last!].time + 1) }
         return LyricClip(start: start, end: end, lines: shown)
+    }
+
+    /// Plain lyrics (most Nepali and Hindi songs have only these) carry no times, so their lines
+    /// are spread evenly over the song, from just after the intro to just before the end. The
+    /// words then follow the song roughly rather than to the beat, and the person can move the
+    /// part until they match. Nil for a song too short or with too few lines to spread.
+    static func estimated(_ lines: [LyricLine], duration: Double) -> [LyricLine]? {
+        guard duration >= 30 else { return nil }
+        let count = lines.filter { usable($0) }.count
+        guard count >= 4 else { return nil }
+        let from = duration * 0.08
+        let step = duration * 0.84 / Double(count)
+        var k = 0
+        return lines.map { line in
+            // A line with no words takes the time of the next sung one, so times never go back.
+            let time = from + step * Double(k)
+            if usable(line) { k += 1 }
+            return LyricLine(time: time, text: line.text)
+        }
     }
 
     /// A part of the song the person marked by time, with every line sung in it: a line

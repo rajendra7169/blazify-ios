@@ -16,6 +16,8 @@ struct LyricPickSheet: View {
     let duration: Double
     /// Where the song is, so the line being sung starts picked.
     let position: Double
+    /// Plain lyrics with their lines spread over the song.
+    var estimated = false
     let onVideo: (LyricVideoRequest) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -93,7 +95,7 @@ struct LyricPickSheet: View {
     private func shareVideo() {
         let request = LyricVideoRequest(videoId: track.videoId, title: track.title, artist: track.artist,
                                         artURL: track.artURL(size: 800), duration: duration,
-                                        lines: lines, selected: picked.sorted())
+                                        lines: lines, selected: picked.sorted(), estimated: estimated)
         dismiss()
         onVideo(request)
     }

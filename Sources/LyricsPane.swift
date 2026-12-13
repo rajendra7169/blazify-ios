@@ -101,10 +101,10 @@ struct LyricsPane: View {
             videoRequest = pendingVideo
             pendingVideo = nil
         }) {
-            if let track = player.current, let lines = result?.lines {
-                LyricPickSheet(track: track, lines: lines, synced: result?.synced ?? false,
+            if let track = player.current, let src = LyricVideoSource.of(result, duration: knownDuration) {
+                LyricPickSheet(track: track, lines: src.lines, synced: src.canVideo,
                                duration: knownDuration,
-                               position: player.currentTime) { pendingVideo = $0 }
+                               position: player.currentTime, estimated: src.estimated) { pendingVideo = $0 }
             }
         }
         .fullScreenCover(item: $videoRequest) { LyricVideoView(request: $0) }
@@ -153,11 +153,13 @@ struct LyricsPane: View {
             }
             .disabled(pickerDisabled)
             .opacity(pickerDisabled ? 0.4 : 1)
-            // Make video sits beside it, only for lyrics that really came with times.
-            if let r = result, r.synced, LyricClip.synced(r.lines), let track = player.current {
+            // Make video sits beside it, for every song with lyrics: plain ones get their lines
+            // spread over the song.
+            if let src = LyricVideoSource.of(result, duration: knownDuration), src.canVideo,
+               let track = player.current {
                 Button {
-                    videoRequest = .direct(track: track, lines: r.lines, duration: knownDuration,
-                                           at: player.currentTime - offset) { [player] in
+                    videoRequest = .direct(track: track, lines: src.lines, duration: knownDuration,
+                                           at: player.currentTime - offset, estimated: src.estimated) { [player] in
                         if player.isPlaying { player.toggle() }
                     }
                 } label: {
@@ -172,7 +174,7 @@ struct LyricsPane: View {
                     .clipShape(Capsule())
                 }
             }
-            if let lines = result?.lines, !lines.isEmpty {
+            if LyricVideoSource.of(result, duration: knownDuration) != nil {
                 Button { showPick = true } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 13, weight: .semibold))

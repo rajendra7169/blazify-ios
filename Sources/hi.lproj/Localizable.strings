@@ -630,3 +630,6 @@
 
 /* Lyrics as a video: move and resize box */
 "Tap the words to move or resize them" = "शब्दों को खिसकाने या छोटा-बड़ा करने के लिए उन पर टैप करें";
+
+/* Lyrics as a video: plain lyrics */
+"These lyrics have no timing, so the lines are spread over the song. Move the part until the words match the singing." = "इन बोलों में समय नहीं है, इसलिए पंक्तियाँ पूरे गाने में फैला दी गई हैं। हिस्से को तब तक खिसकाएँ जब तक शब्द गायन से मेल न खाएँ।";

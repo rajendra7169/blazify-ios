@@ -80,6 +80,9 @@ struct LyricRangePanel: View {
                 nudge(String(localized: "Start")) { d in setStart(from + d); commit(from, to) }
                 nudge(String(localized: "End")) { d in setEnd(to + d); commit(from, to) }
             }
+            if session.request.estimated {
+                LyricHint(text: String(localized: "These lyrics have no timing, so the lines are spread over the song. Move the part until the words match the singing."))
+            }
             LyricHint(text: String(localized: "Drag an end to change it, or the middle to move it. Up to 60 s."))
         }
         .onAppear { from = kept.from; to = kept.to }
@@ -346,7 +349,7 @@ extension LyricVideoRequest {
     /// Make video on the lyrics screen: from the line being sung (or the first one) on, about
     /// 15 s of the song, opened straight on choosing the part.
     static func direct(track: Track, lines: [LyricLine], duration: Double, at position: Double,
-                       pause: @escaping () -> Void) -> LyricVideoRequest? {
+                       estimated: Bool = false, pause: @escaping () -> Void) -> LyricVideoRequest? {
         let usable = lines.indices.filter { LyricClip.usable(lines[$0]) }
         let sung = usable.last { lines[$0].time <= position }
         guard let first = sung ?? usable.first else { return nil }
@@ -356,7 +359,34 @@ extension LyricVideoRequest {
                                         artURL: track.artURL(size: 800), duration: duration,
                                         lines: lines, selected: first == last ? [first] : [first, last])
         request.direct = true
+        request.estimated = estimated
         request.pauseSong = pause
         return request
+    }
+}
+
+/// The lines a lyric video can use: synced ones as they are, plain ones spread over the song.
+struct LyricVideoSource {
+    let lines: [LyricLine]
+    let estimated: Bool
+
+    /// Whether the lines carry times a video can follow.
+    var canVideo: Bool { LyricClip.synced(lines) }
+
+    static func of(_ r: LyricsResult?, duration: Double) -> LyricVideoSource? {
+        guard let r else { return nil }
+        if r.synced, !r.lines.isEmpty { return LyricVideoSource(lines: r.lines, estimated: false) }
+        var plain = r.lines
+        if plain.isEmpty, let text = r.plain {
+            plain = text.components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+                .map { LyricLine(time: 0, text: $0) }
+        }
+        guard !plain.isEmpty else { return nil }
+        if let spread = LyricClip.estimated(plain, duration: duration) {
+            return LyricVideoSource(lines: spread, estimated: true)
+        }
+        return LyricVideoSource(lines: plain.map { LyricLine(time: 0, text: $0.text) }, estimated: false)
     }
 }
