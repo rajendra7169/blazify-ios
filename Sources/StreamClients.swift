@@ -12,16 +12,18 @@ import SwiftUI
 /// A stored order that still names it simply drops it.
 ///
 /// Backups added the same day, as on Android: a second visionOS version
-/// (1.02) beside the first, so one being closed leaves the other; and, as the
-/// very last resort, a 360p file (IOS_PRODUCER) when every other source has
+/// (1.02), kept as a spare just before the last resort, since on a freshly
+/// installed app it was refused part of the time (one song in eight stopped
+/// after half a minute and songs fetched ahead were turned away) while the
+/// older version played every song cleanly; and, as the very last resort, a 360p file (IOS_PRODUCER) when every other source has
 /// failed. The last resort is not in the Settings order: it is always asked
 /// last, never remembered as the source that worked, never looked up ahead,
 /// never kept in the song cache in place of the full song and never
 /// downloaded (LastResortStream.swift).
 enum StreamClient: String, CaseIterable, Identifiable, Codable {
     case visionOS = "VISIONOS"
-    case visionOS102 = "VISIONOS_1_02"
     case ios = "IOS"
+    case visionOS102 = "VISIONOS_1_02"
     case iosProducer = "IOS_PRODUCER"
 
     var id: String { rawValue }
@@ -129,13 +131,7 @@ final class StreamPrefs: ObservableObject {
     private init() {
         let stored = UserDefaults.standard.stringArray(forKey: "streamSourceOrder") ?? []
         let known = StreamClient.orderable
-        var restored = stored.compactMap(StreamClient.init(rawValue:)).filter { !$0.isLastResort }
-        // The second visionOS version goes beside the first, where the
-        // listener's own order keeps it.
-        if !restored.isEmpty, !restored.contains(.visionOS102) {
-            let at = restored.firstIndex(of: .visionOS).map { $0 + 1 } ?? restored.count
-            restored.insert(.visionOS102, at: at)
-        }
+        let restored = stored.compactMap(StreamClient.init(rawValue:)).filter { !$0.isLastResort }
         // Append anything the stored order predates, so a new client is used
         // rather than silently dropped.
         order = restored + known.filter { !restored.contains($0) }
