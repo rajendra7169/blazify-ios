@@ -22,9 +22,13 @@ struct YearVideoView: View {
             Self.ink.ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack {
-                    Text("Your year as a video")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(.white)
+                    // The picker has the big heading of its own; the other steps keep a small one
+                    // here, as the video needs the room.
+                    if !model.picking {
+                        Text("Your year as a video")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
                     Spacer()
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
@@ -76,6 +80,18 @@ struct YearVideoView: View {
 
     private var pick: some View {
         VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: "BLAZIFY · WRAPPED \(model.data?.year ?? YVYearStats.year())")
+                .font(.system(size: 12, weight: .bold))
+                .tracking(2.5)
+                .foregroundStyle(Self.amber)
+                .padding(.top, 12)
+            Text("Your year as a video")
+                .font(.system(size: 42, weight: .heavy))
+                .foregroundStyle(.white)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
+                .padding(.bottom, 14)
             Text("30 seconds of your top five songs, with their real sound and lyrics. Pick a look.")
                 .font(.system(size: 15))
                 .foregroundStyle(Self.soft)
@@ -86,7 +102,7 @@ struct YearVideoView: View {
                     themeCard(th)
                 }
             }
-            .padding(.top, 20)
+            .padding(.top, 28)
             Spacer()
             pill("Make video", primary: true) { model.start() }
                 .padding(.bottom, 16)
@@ -280,6 +296,11 @@ final class YearVideoModel: ObservableObject {
         case .making: return 4
         case .done: return 5
         }
+    }
+
+    var picking: Bool {
+        if case .pick = stage { return true }
+        return false
     }
 
     /// Changes when the picker's look, or whether the picker is showing, changes.

@@ -21,16 +21,9 @@ struct YearVideoCardButton: View {
     var body: some View {
         ZStack {
             if offered {
-                Button { open = true } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(.white.opacity(0.22)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Share your year video"))
+                Button { open = true } label: { YearVideoCardMark() }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Share your year video"))
             }
         }
         .task {
@@ -38,5 +31,45 @@ struct YearVideoCardButton: View {
             offered = YVYearStats.read(YVYearStats.year()).top.count >= 5
         }
         .fullScreenCover(isPresented: $open) { YearVideoView(player: player) }
+    }
+}
+
+/// Small and quiet: a W for Wrapped that turns into the share mark and back every 2.6 s, so it
+/// says what it is without words. Still when Reduce Motion is on.
+private struct YearVideoCardMark: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var showW = false
+
+    var body: some View {
+        ZStack {
+            if showW && !calm {
+                Text(verbatim: "W")
+                    .font(.system(size: 14, weight: .heavy))
+                    .transition(mark)
+            } else {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 13, weight: .semibold))
+                    .transition(mark)
+            }
+        }
+        .foregroundStyle(.white.opacity(0.8))
+        .frame(width: 30, height: 30)
+        .background(Circle().fill(.white.opacity(0.14)))
+        .contentShape(Circle())
+        .task(id: calm) {
+            guard !calm else { showW = false; return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_600_000_000)
+                if Task.isCancelled { break }
+                withAnimation(.easeInOut(duration: 0.38)) { showW.toggle() }
+            }
+        }
+    }
+
+    private var mark: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.5)).animation(.easeOut(duration: 0.38)),
+            removal: .opacity.combined(with: .scale(scale: 0.5)).animation(.easeIn(duration: 0.22))
+        )
     }
 }
