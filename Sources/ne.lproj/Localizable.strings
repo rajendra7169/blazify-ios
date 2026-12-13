@@ -633,3 +633,11 @@
 
 /* Lyrics as a video: plain lyrics */
 "These lyrics have no timing, so the lines are spread over the song. Move the part until the words match the singing." = "यी शब्दमा समय छैन, त्यसैले लाइनहरू पूरै गीतभरि फैलाइएका छन्। शब्द गायनसँग नमिलेसम्म भाग सार्नुहोस्।";
+/* Playlist import */
+"Import" = "आयात गर्नुहोस्";
+"Import playlist" = "प्लेलिस्ट आयात गर्नुहोस्";
+"Bring a playlist over from another app. Pick where it is:" = "अर्को एपबाट प्लेलिस्ट यहाँ ल्याउनुहोस्। त्यो कहाँ छ, छान्नुहोस्:";
+"Paste the link" = "लिंक टाँस्नुहोस्";
+"Open the playlist in %@, tap Share, then Copy link and paste it here. The playlist has to be public." = "%@ मा प्लेलिस्ट खोल्नुहोस्, सेयरमा ट्याप गर्नुहोस्, अनि लिंक कपी गरेर यहाँ टाँस्नुहोस्। प्लेलिस्ट सार्वजनिक हुनुपर्छ।";
+"%@ only shares the first %lld songs of this list, so anything after that was not imported." = "%1$@ ले यो सूचीका पहिला %2$lld गीत मात्र दिन्छ, त्यसैले त्यसपछिका गीत आयात भएनन्।";
+"Could not read that playlist. Check the link, and that the playlist is public." = "त्यो प्लेलिस्ट पढ्न सकिएन। लिंक जाँच्नुहोस्, र प्लेलिस्ट सार्वजनिक छ कि छैन हेर्नुहोस्।";

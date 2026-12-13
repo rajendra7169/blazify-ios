@@ -79,7 +79,7 @@ struct LibraryCollectionView: View {
                         .foregroundStyle(palette.onSurface)
                 }
             }
-            // A playlist can also arrive from Spotify, and this is the screen
+            // A playlist can also arrive from another app, and this is the screen
             // where somebody is already looking at their playlists.
             if kind == .playlists {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -87,12 +87,12 @@ struct LibraryCollectionView: View {
                         Image(systemName: "square.and.arrow.down")
                             .foregroundStyle(palette.onSurface)
                     }
-                    .accessibilityLabel("Import from Spotify")
+                    .accessibilityLabel("Import playlist")
                 }
             }
         }
         .fullScreenCover(isPresented: $importingSpotify) {
-            SpotifyImportDialog(player: player, onImported: { Task { await load() } })
+            PlaylistImportDialog(player: player, onImported: { Task { await load() } })
                 .environment(\.palette, palette)
         }
         .safeAreaInset(edge: .top, spacing: 0) {

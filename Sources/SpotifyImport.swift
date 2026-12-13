@@ -6,9 +6,9 @@ import Foundation
 /// Searches in flight at once: enough to be quick, few enough to stay polite.
 private let atOnce = 4
 
-/// Rebuilds a Spotify playlist here.
+/// Rebuilds a playlist from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana here.
 ///
-/// Spotify's tracks are names, not addresses: nothing in one library points at
+/// The other apps' tracks are names, not addresses: nothing in one library points at
 /// anything in the other. So each one is searched for by title and artist and
 /// accepted only when the length agrees too — the wrong song under the right
 /// name is worse than an honest gap, and a gap is reported rather than hidden.
@@ -43,13 +43,18 @@ enum SpotifyImport {
     /// Reads the link, finds each song here, and keeps them as a new playlist on
     /// the account. `onProgress` is called as each search finishes.
     static func run(
+        source: ImportSource,
         link: String,
         onProgress: (_ done: Int, _ total: Int) -> Void = { _, _ in }
     ) async throws -> Outcome {
         guard Auth.shared.isLoggedIn else { throw Failure.notSignedIn }
 
-        let playlist = try await SpotifyPlaylist.read(link)
-        let found = try await search(playlist.tracks, onProgress: onProgress)
+        let playlist = try await PlaylistSources.read(source, link: link)
+        // A YouTube Music list needs no search: its songs are added as they are.
+        var found: [Track?] = playlist.ready.map { Optional($0) }
+        if playlist.ready.isEmpty {
+            found = try await search(playlist.tracks, onProgress: onProgress)
+        }
 
         guard let playlistId = await YouTube.createPlaylist(title: playlist.name) else {
             throw Failure.playlistNotCreated
@@ -64,7 +69,7 @@ enum SpotifyImport {
             name: playlist.name,
             playlistId: playlistId,
             songs: songs,
-            total: playlist.tracks.count,
+            total: found.count,
             missing: missing,
             mayHaveMore: playlist.mayHaveMore)
     }

@@ -94,14 +94,14 @@ struct LibraryView: View {
             }
             .background(palette.scaffold.ignoresSafeArea())
             // The header is drawn in the page, as it is on Android: the title, the
-            // Spotify pill and the account's own photo on one row.
+            // Import pill and the account's own photo on one row.
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $route) { LibraryRouteView(route: $0, player: player) }
         }
         // Presented without the cover's own slide, so what you see is the
         // dialog's fade rather than a sheet arriving from the bottom edge.
         .fullScreenCover(isPresented: $importingSpotify) {
-            SpotifyImportDialog(player: player, onImported: { Task { await load() } })
+            PlaylistImportDialog(player: player, onImported: { Task { await load() } })
                 .environment(\.palette, palette)
         }
         .transaction { if importingSpotify { $0.disablesAnimations = true } }
@@ -113,7 +113,7 @@ struct LibraryView: View {
         .task(id: auth.generation) { await load() }
     }
 
-    /// Title, the Spotify pill and the account photo — the Android Library's own
+    /// Title, the Import pill and the account photo — the Android Library's own
     /// top row, which this screen had only half of.
     private var header: some View {
         HStack(spacing: 12) {
@@ -125,9 +125,10 @@ struct LibraryView: View {
 
             Button { importingSpotify = true } label: {
                 HStack(spacing: 8) {
-                    SpotifyMark()
-                        .frame(width: 20, height: 20)
-                    Text("Import from Spotify")
+                    // Every app a playlist can come from, so it is plain at a glance
+                    // what can be brought in.
+                    ImportLogoStack(size: 18, ring: palette.surfaceHigh)
+                    Text("Import")
                         .font(.blaze(13, .semibold))
                         .foregroundStyle(palette.onSurface)
                         .lineLimit(1)
@@ -135,7 +136,7 @@ struct LibraryView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(palette.onSurface.opacity(0.06))
+                .background(palette.surfaceHigh)
                 .clipShape(Capsule())
             }
             .buttonStyle(.plain)
