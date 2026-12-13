@@ -39,6 +39,10 @@ struct LyricsPane: View {
     private var pickerDisabled: Bool { candidates.isEmpty && result == nil }
     @State private var loading = true
     @State private var showVersions = false
+    // Lyrics as a video: pick lines, then the video screen.
+    @State private var showPick = false
+    @State private var pendingVideo: LyricVideoRequest?
+    @State private var videoRequest: LyricVideoRequest?
     /// Seconds to shift the lyrics by, per song. Positive means the words come
     /// later — the fix when lyrics run ahead of the singing.
     @State private var offset: Double = 0
@@ -93,6 +97,16 @@ struct LyricsPane: View {
                 showVersions = false
             }
         }
+        .sheet(isPresented: $showPick, onDismiss: {
+            videoRequest = pendingVideo
+            pendingVideo = nil
+        }) {
+            if let track = player.current, let lines = result?.lines {
+                LyricPickSheet(track: track, lines: lines, duration: knownDuration,
+                               position: player.currentTime) { pendingVideo = $0 }
+            }
+        }
+        .fullScreenCover(item: $videoRequest) { LyricVideoView(request: $0) }
     }
 
     /// The genuine track length. `Track.duration` is 0 for songs parsed out of
@@ -138,6 +152,17 @@ struct LyricsPane: View {
             }
             .disabled(pickerDisabled)
             .opacity(pickerDisabled ? 0.4 : 1)
+            if let lines = result?.lines, !lines.isEmpty {
+                Button { showPick = true } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Color.white.opacity(0.15))
+                        .clipShape(Capsule())
+                }
+                .accessibilityLabel(Text("Share"))
+            }
             Spacer()
         }
         .padding(.horizontal, 22)

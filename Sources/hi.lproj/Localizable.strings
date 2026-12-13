@@ -509,6 +509,21 @@
 "Spinning" = "घुमा रहे हैं";
 "Mixing" = "मिला रहे हैं";
 "Grooving" = "थिरक रहे हैं";
+/* Lyrics as a video */
+"Share as video" = "वीडियो के रूप में शेयर करें";
+"Pick lines" = "पंक्तियाँ चुनें";
+"Lyrics as a video" = "बोल वीडियो के रूप में";
+"%@ · %lld s" = "%@ · %lld से.";
+"Cover" = "कवर";
+"Poster" = "पोस्टर";
+"Song in the video" = "वीडियो में गाना";
+"Ready for WhatsApp Status and anywhere else." = "WhatsApp स्टेटस और हर जगह के लिए तैयार।";
+"Add the song yourself in TikTok or Instagram, so the video joins the song's page." = "TikTok या Instagram में गाना खुद जोड़ें, ताकि वीडियो गाने के पेज पर दिखे।";
+"Add the song in the app you post to and start it at %@." = "जिस ऐप में पोस्ट करें उसमें गाना जोड़ें और उसे %@ से शुरू करें।";
+"Getting the song" = "गाना लाया जा रहा है";
+"Drawing line %lld of %lld" = "पंक्ति %lld / %lld बन रही है";
+"These lyrics have no timing, so a video can't follow them. Try lyrics from another source in the lyrics menu." = "इन बोलों में समय नहीं है, इसलिए वीडियो इनके साथ नहीं चल सकता। बोल मेनू में किसी दूसरे स्रोत के बोल आज़माएँ।";
+"For personal sharing. Songs and lyrics belong to their owners, and apps may mute or claim videos with music." = "निजी शेयरिंग के लिए। गाने और बोल उनके मालिकों के हैं, और ऐप संगीत वाले वीडियो को म्यूट या क्लेम कर सकते हैं।";
 "Tuning" = "सुर मिला रहे हैं";
 "Layering" = "परतें जोड़ रहे हैं";
 "Beat-matching" = "बीट मिला रहे हैं";

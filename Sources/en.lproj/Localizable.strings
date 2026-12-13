@@ -506,6 +506,21 @@
 "Signing off your year" = "Signing off your year";
 "Finishing the video" = "Finishing the video";
 "About %lld s left" = "About %lld s left";
+/* Lyrics as a video */
+"Share as video" = "Share as video";
+"Pick lines" = "Pick lines";
+"Lyrics as a video" = "Lyrics as a video";
+"%@ · %lld s" = "%@ · %lld s";
+"Cover" = "Cover";
+"Poster" = "Poster";
+"Song in the video" = "Song in the video";
+"Ready for WhatsApp Status and anywhere else." = "Ready for WhatsApp Status and anywhere else.";
+"Add the song yourself in TikTok or Instagram, so the video joins the song's page." = "Add the song yourself in TikTok or Instagram, so the video joins the song's page.";
+"Add the song in the app you post to and start it at %@." = "Add the song in the app you post to and start it at %@.";
+"Getting the song" = "Getting the song";
+"Drawing line %lld of %lld" = "Drawing line %lld of %lld";
+"These lyrics have no timing, so a video can't follow them. Try lyrics from another source in the lyrics menu." = "These lyrics have no timing, so a video can't follow them. Try lyrics from another source in the lyrics menu.";
+"For personal sharing. Songs and lyrics belong to their owners, and apps may mute or claim videos with music." = "For personal sharing. Songs and lyrics belong to their owners, and apps may mute or claim videos with music.";
 "Spinning" = "Spinning";
 "Mixing" = "Mixing";
 "Grooving" = "Grooving";
