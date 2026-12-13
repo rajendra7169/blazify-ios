@@ -940,7 +940,7 @@ enum YouTube {
         var out: [Track] = []
         var seen = Set<String>()
         collectPanelTracks(json, into: &out, seen: &seen)
-        return out
+        return ContentPrefs.withoutVideosUnlessOnly(out)
     }
 
     /// The songs of a watch queue (`playlistPanelVideoRenderer`), which is how a
@@ -963,7 +963,8 @@ enum YouTube {
                                       explicit: deepContains(r["badges"], "MUSIC_EXPLICIT_BADGE"),
                                       video: deepString(r, key: "musicVideoType")
                                           .map { $0 != "MUSIC_VIDEO_TYPE_ATV" })
-                    if ContentPrefs.allows(track) { out.append(track) }
+                    // Videos are hidden over the whole mix (VideoOnlyMix.swift).
+                    if ContentPrefs.allowsExceptVideo(track) { out.append(track) }
                 }
                 return
             }
