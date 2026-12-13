@@ -16,6 +16,7 @@ struct StatsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 periodChips
+                YearVideoMakeButton(player: player)
 
                 if songs.isEmpty {
                     Text("Nothing played in this period yet.")

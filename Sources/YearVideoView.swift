@@ -1,0 +1,409 @@
+import AVFoundation
+import Photos
+import SwiftUI
+import UIKit
+
+/// Blazify Project (C) 2026
+/// Licensed under GPL-3.0
+
+/// The Year in Music video: pick a look (real frames as previews), wait, then share or save.
+/// The same steps, words and colours as the Android app's.
+struct YearVideoView: View {
+    @ObservedObject var player: Player
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var model = YearVideoModel()
+
+    static let amber = Color(hex: 0xFFA726)
+    static let ink = Color(hex: 0x0E0B09)
+    static let soft = Color.white.opacity(0.68)
+
+    var body: some View {
+        ZStack {
+            Self.ink.ignoresSafeArea()
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Your year as a video")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel(Text("Close"))
+                }
+                .padding(.top, 6)
+
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .animation(.easeInOut(duration: 0.26), value: model.stageKey)
+            }
+            .padding(.horizontal, 22)
+        }
+        .preferredColorScheme(.dark)
+        .task { await model.load() }
+        .onDisappear { model.close() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.stage {
+        case .loading:
+            centered {
+                ProgressView().tint(Self.amber)
+                note("Getting your songs ready…").padding(.top, 16)
+            }
+        case .notEnough:
+            centered { note("Play at least five different songs this year to make a video.") }
+        case .failed:
+            centered {
+                note("Couldn't make the video. Check your connection and try again.")
+                pill("Try again", primary: true) {
+                    if model.data != nil { model.stage = .pick } else { dismiss() }
+                }
+                .padding(.top, 20)
+            }
+        case .pick:
+            pick
+        case .making(let phase):
+            centered {
+                if let still = model.previews[model.theme] {
+                    Image(uiImage: still)
+                        .resizable()
+                        .aspectRatio(9 / 16, contentMode: .fill)
+                        .frame(height: 300)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.bottom, 24)
+                }
+                Text(phase == .fetching ? LocalizedStringKey("Fetching the songs") : LocalizedStringKey("Drawing your video"))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                bar(model.progress)
+                    .frame(width: 240, height: 6)
+                    .padding(.top, 12)
+                note("Keep Blazify open until it's done.").padding(.top, 10)
+            }
+        case .done(let file, let silent):
+            done(file, silent)
+        }
+    }
+
+    private var pick: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("30 seconds of your top five songs, with their real sound and lyrics. Pick a look.")
+                .font(.system(size: 15))
+                .foregroundStyle(Self.soft)
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                ForEach(YearVideoTheme.allCases) { th in
+                    themeCard(th)
+                }
+            }
+            .padding(.top, 20)
+            Spacer()
+            pill("Make video", primary: true) { model.start() }
+                .padding(.bottom, 16)
+        }
+    }
+
+    private func themeCard(_ theme: YearVideoTheme) -> some View {
+        let selected = theme == model.theme
+        return Button { model.theme = theme } label: {
+            VStack(spacing: 8) {
+                ZStack {
+                    Color.white.opacity(0.06)
+                    if let preview = model.previews[theme] {
+                        Image(uiImage: preview).resizable().scaledToFill()
+                    } else {
+                        ProgressView().tint(Self.amber)
+                    }
+                }
+                .aspectRatio(9 / 16, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(selected ? Self.amber : Color.white.opacity(0.12), lineWidth: selected ? 2.5 : 1)
+                )
+                Text(theme.title)
+                    .font(.system(size: 14, weight: selected ? .bold : .medium))
+                    .foregroundStyle(selected ? Self.amber : .white)
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func done(_ file: URL, _ silent: Int) -> some View {
+        VStack(spacing: 0) {
+            YVLoopingVideo(url: file)
+                .aspectRatio(9 / 16, contentMode: .fit)
+                .background(Color.black)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.top, 8)
+                .frame(maxHeight: .infinity)
+                .onAppear { if player.isPlaying { player.toggle() } }
+            if silent > 0 {
+                note("\(silent) of the songs couldn't be fetched, so their part is silent.").padding(.top, 10)
+            }
+            HStack(spacing: 10) {
+                pill("Share", primary: true) { YVShare.share(file) }
+                pill("Save to Photos", primary: false) { model.save(file) }
+            }
+            .padding(.top, 16)
+            Button { model.stage = .pick } label: {
+                Text("Try another look").font(.system(size: 15)).foregroundStyle(Self.soft)
+            }
+            .padding(.vertical, 12)
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = model.toast {
+                Text(toast)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Color.white.opacity(0.16)))
+                    .padding(.bottom, 120)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    // MARK: Parts
+
+    private func centered<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 0) { content() }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.system(size: 14))
+            .foregroundStyle(Self.soft)
+            .multilineTextAlignment(.center)
+            .lineSpacing(3)
+            .padding(.horizontal, 12)
+    }
+
+    private func bar(_ value: CGFloat) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.14))
+                Capsule().fill(Self.amber).frame(width: geo.size.width * min(max(value, 0), 1))
+            }
+        }
+    }
+
+    private func pill(_ title: LocalizedStringKey, primary: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(primary ? Color(hex: 0x1A0E00) : .white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(primary ? Self.amber : Color.clear)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(primary ? Color.clear : Self.amber, lineWidth: 1.5)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// "Make my year video": the year as a 30-second video with the real songs, ready for Stories.
+/// Opens the maker over the screen it sits on.
+struct YearVideoMakeButton: View {
+    @ObservedObject var player: Player
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            Text("Make my year video")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Color(hex: 0x1A0E00))
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(YearVideoView.amber))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .fullScreenCover(isPresented: $open) { YearVideoView(player: player) }
+    }
+}
+
+extension YearVideoTheme {
+    var title: LocalizedStringKey {
+        switch self {
+        case .vinyl: return "Vinyl"
+        case .neon: return "Neon"
+        case .paper: return "Paper"
+        }
+    }
+}
+
+/// What the video screen is doing, and the work behind it.
+@MainActor
+final class YearVideoModel: ObservableObject {
+    enum Stage {
+        case loading, notEnough, pick, failed
+        case making(YearVideoMaker.Phase)
+        case done(URL, Int)
+    }
+
+    @Published var stage: Stage = .loading
+    @Published var theme: YearVideoTheme = .vinyl
+    @Published var previews: [YearVideoTheme: UIImage] = [:]
+    @Published var progress: CGFloat = 0
+    @Published var toast: String?
+    private(set) var data: YearVideoData?
+    private let maker = YearVideoMaker()
+    private var job: Task<Void, Never>?
+
+    /// Changes whenever the screen shows a different step, for the cross-fade.
+    var stageKey: Int {
+        switch stage {
+        case .loading: return 0
+        case .notEnough: return 1
+        case .pick: return 2
+        case .failed: return 3
+        case .making: return 4
+        case .done: return 5
+        }
+    }
+
+    func load() async {
+        guard data == nil else { return }
+        let year = YVYearStats.year()
+        let maker = self.maker
+        guard let d = await maker.load(year: year) else {
+            let enough = YVYearStats.read(year).top.count >= 5
+            stage = enough ? .failed : .notEnough
+            return
+        }
+        data = d
+        stage = .pick
+        // Each preview is the real renderer's frame from #1's scene.
+        for th in YearVideoTheme.allCases {
+            let still = await Task.detached(priority: .userInitiated) {
+                yearScene(th, d).still(YVTimeline.song[4] + 3.2, width: 432)
+            }.value
+            previews[th] = still
+        }
+    }
+
+    func start() {
+        guard let d = data else { return }
+        job?.cancel()
+        UIApplication.shared.isIdleTimerDisabled = true
+        progress = 0
+        stage = .making(.fetching)
+        let picked = theme
+        let maker = self.maker
+        job = Task { [weak self] in
+            do {
+                let (file, silent) = try await maker.make(d, picked) { phase, p in
+                    Task { @MainActor [weak self] in
+                        guard let self, case .making(let current) = self.stage else { return }
+                        // Fetching is the first 35 %, drawing the rest.
+                        self.progress = phase == .fetching ? p * 0.35 : 0.35 + p * 0.65
+                        if current != phase { self.stage = .making(phase) }
+                    }
+                }
+                self?.stage = .done(file, silent)
+            } catch is CancellationError {
+            } catch {
+                VideoArtLog.note("year video failed: \(error)")
+                self?.stage = .failed
+            }
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+    }
+
+    func save(_ file: URL) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else {
+                Task { @MainActor in self.show(String(localized: "Couldn't make the video. Check your connection and try again.")) }
+                return
+            }
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file)
+            }) { ok, _ in
+                Task { @MainActor in
+                    self.show(ok ? String(localized: "Saved to Photos")
+                        : String(localized: "Couldn't make the video. Check your connection and try again."))
+                }
+            }
+        }
+    }
+
+    private func show(_ message: String) {
+        withAnimation { toast = message }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            withAnimation { if self.toast == message { self.toast = nil } }
+        }
+    }
+
+    func close() {
+        job?.cancel()
+        UIApplication.shared.isIdleTimerDisabled = false
+        maker.cleanUp()
+    }
+}
+
+/// The share sheet, from whatever is on top.
+enum YVShare {
+    @MainActor
+    static func share(_ file: URL) {
+        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        guard let root = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow })
+            .first?.rootViewController else { return }
+        var top = root
+        while let next = top.presentedViewController { top = next }
+        sheet.popoverPresentationController?.sourceView = top.view
+        top.present(sheet, animated: true)
+    }
+}
+
+/// The finished video, playing on a loop with its sound.
+struct YVLoopingVideo: UIViewRepresentable {
+    let url: URL
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer? { layer as? AVPlayerLayer }
+        var looper: AVPlayerLooper?
+        var queue: AVQueuePlayer?
+    }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.backgroundColor = .black
+        let queue = AVQueuePlayer()
+        view.looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
+        view.queue = queue
+        view.playerLayer?.player = queue
+        view.playerLayer?.videoGravity = .resizeAspect
+        queue.play()
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerView, context: Context) {}
+
+    static func dismantleUIView(_ uiView: PlayerView, coordinator: ()) {
+        uiView.queue?.pause()
+        uiView.looper?.disableLooping()
+        uiView.playerLayer?.player = nil
+    }
+}
