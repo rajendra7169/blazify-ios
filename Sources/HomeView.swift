@@ -640,6 +640,8 @@ struct GreetingCard: View {
                     .offset(x: 8)
                     .allowsHitTesting(false)
             }
+            // The year video, in front of her in the card's corner, while it is offered.
+            .overlay(alignment: .bottomTrailing) { YearVideoCardButton(player: player).padding(10) }
             .padding(.horizontal, 16)
             .padding(.top, 20)   // card sits higher; mascot hair reaches the wordmark
             .padding(.bottom, 8)
