@@ -73,6 +73,14 @@ struct TextPlace: Equatable {
     var key: String { String(format: "%.3f-%.3f-%.2f", x, y, scale) }
 
     /// Sizes in steps of 0.05 between the smallest and biggest allowed, so each makes one video.
+    /// Kept between videos as "x,y,scale".
+    func encode() -> String { String(format: "%.3f,%.3f,%.2f", x, y, scale) }
+
+    static func decode(_ s: String?) -> TextPlace? {
+        guard let v = s?.split(separator: ",").compactMap({ Double(String($0)) }), v.count == 3 else { return nil }
+        return TextPlace(x: min(max(v[0], 0), 1), y: min(max(v[1], 0), 1), scale: min(max(v[2], minScale), maxScale))
+    }
+
     static func sized(_ x: Double) -> Double {
         min(max((x * 20).rounded() / 20, minScale), maxScale)
     }

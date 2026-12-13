@@ -223,6 +223,18 @@ struct TextLook: Equatable {
     private static let styleKey = "lyricVideoStyle"
     private static let lookKey = "lyricVideoLook"
     private static let simpleKey = "lyricVideoSimple"
+    private static let photoPlaceKey = "lyricVideoPhotoPlace"
+
+    /// Where Photos' words were last put, and how big.
+    static var keptPhotoPlace: TextPlace? { TextPlace.decode(UserDefaults.standard.string(forKey: photoPlaceKey)) }
+
+    /// The words' style, place and size, kept as they change so the next video starts from them,
+    /// whether or not this one was made.
+    static func keepStyle(_ text: TextLook, simple: LyricTextStyle, photoPlace: TextPlace) {
+        UserDefaults.standard.set(text.encode(), forKey: styleKey)
+        UserDefaults.standard.set(simple.rawValue, forKey: simpleKey)
+        UserDefaults.standard.set(photoPlace.encode(), forKey: photoPlaceKey)
+    }
 
     /// The text animation Photos was last made with.
     static var keptSimple: LyricTextStyle? {

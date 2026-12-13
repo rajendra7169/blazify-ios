@@ -67,6 +67,9 @@ final class LyricVideoSession: ObservableObject {
     private var reloading: Task<Void, Never>?
     private var stillTask: Task<Void, Never>?
     private var lastChange = Date.distantPast
+    /// The saved style is read once, before anything is kept over it.
+    private var restored = false
+    private var keeping: Task<Void, Never>?
 
     init(request: LyricVideoRequest) {
         self.request = request
@@ -121,9 +124,21 @@ final class LyricVideoSession: ObservableObject {
         photos = s.photos
         simple = s.simple
         photoPlace = s.photoPlace
+        keepStyle()
         if editsChanged { reload() }
         if photosChanged { refreshColours() }
         customChanged()
+    }
+
+    /// The words' style, place and size are kept as they change, a moment after the last change.
+    private func keepStyle() {
+        guard restored else { return }
+        keeping?.cancel()
+        keeping = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard let self, !Task.isCancelled else { return }
+            TextLook.keepStyle(self.text, simple: self.simple, photoPlace: self.photoPlace)
+        }
     }
 
     private func lookChanged() {
@@ -145,6 +160,8 @@ final class LyricVideoSession: ObservableObject {
         // The style kept from last time.
         if let kept = TextLook.kept { text = kept }
         if let s = TextLook.keptSimple { simple = s }
+        if let p = TextLook.keptPhotoPlace { photoPlace = p }
+        restored = true
         if let l = TextLook.keptLook { look = l }
         reload()
     }
