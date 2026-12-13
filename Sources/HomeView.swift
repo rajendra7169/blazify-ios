@@ -41,6 +41,9 @@ struct HomeView: View {
                     if look.showHomeGreeting { GreetingCard(player: player) }
                     if look.showHomeSearchBar { searchPill }
 
+                    // In December and January: the year's Wrapped.
+                    if selectedChip == nil { WrappedHomeSlot(player: player) }
+
                     // Pinned first: the one part of this screen that does not
                     // change every time it loads.
                     SpeedDialGrid(player: player) { path.append($0) }

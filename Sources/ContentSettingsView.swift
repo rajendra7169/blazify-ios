@@ -10,6 +10,7 @@ struct ContentSettingsView: View {
     @State private var showBlocked = false
     @ObservedObject private var blocked = BlockedArtists.shared
     @State private var showCountry = false
+    @ObservedObject private var wrapped = WrappedStore.shared
 
     var body: some View {
         SettingsPage(title: "Content") {
@@ -63,6 +64,12 @@ struct ContentSettingsView: View {
                                title: "Show your stats playlists",
                                subtitle: "Top songs and most-played rails on Home and Yours",
                                isOn: $prefs.showStatsPlaylists)
+            }
+
+            SettingsGroup(title: String(localized: "Wrapped")) {
+                SettingsToggle(symbol: "gift", title: String(localized: "Show Wrapped card"),
+                               subtitle: String(localized: "Show the Wrapped card on the home screen"),
+                               isOn: $wrapped.showCardPref)
             }
 
             // With no connection, Home's For you and Speed dial play the songs
