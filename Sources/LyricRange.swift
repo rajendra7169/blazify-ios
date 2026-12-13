@@ -41,6 +41,16 @@ struct LyricRangePanel: View {
     var body: some View {
         let count = LyricClip.range(lines, from: from, to: to, duration: session.request.duration)?.lines.count ?? 0
         VStack(alignment: .leading, spacing: 8) {
+            // First, where it can't be missed: plain lyrics only follow the song roughly.
+            if session.request.estimated {
+                Text("These lyrics have no timing, so the lines are spread over the song. Move the part until the words match the singing.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.onSurface)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(palette.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 12))
+            }
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(lyricClock(from) + " – " + lyricClock(to))
@@ -76,12 +86,9 @@ struct LyricRangePanel: View {
             LyricRangeBar(song: songLength, ticks: ticks, from: from, to: to, head: listener.head,
                           onStart: setStart, onEnd: setEnd, onSlide: slide, onJump: { s in slide(s - from) },
                           onDone: done)
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 nudge(String(localized: "Start")) { d in setStart(from + d); commit(from, to) }
                 nudge(String(localized: "End")) { d in setEnd(to + d); commit(from, to) }
-            }
-            if session.request.estimated {
-                LyricHint(text: String(localized: "These lyrics have no timing, so the lines are spread over the song. Move the part until the words match the singing."))
             }
             LyricHint(text: String(localized: "Drag an end to change it, or the middle to move it. Up to 60 s."))
         }
@@ -97,18 +104,21 @@ struct LyricRangePanel: View {
     }
 
     private func nudge(_ label: String, _ by: @escaping (Double) -> Void) -> some View {
-        HStack(spacing: 6) {
+        // The label on its own line above its two buttons: beside them it was squeezed until the
+        // word broke on a phone with a larger text size.
+        VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(.system(size: 13))
                 .foregroundStyle(palette.onSurfaceVariant)
                 .lineLimit(1)
-            Spacer(minLength: 0)
-            LyricChoice(label: "−1 s", selected: false) { by(-1) }
-                .accessibilityLabel(Text(String(format: String(localized: "%@ 1 second earlier"), label)))
-            LyricChoice(label: "+1 s", selected: false) { by(1) }
-                .accessibilityLabel(Text(String(format: String(localized: "%@ 1 second later"), label)))
+            HStack(spacing: 6) {
+                LyricChoice(label: "−1 s", selected: false) { by(-1) }
+                    .accessibilityLabel(Text(String(format: String(localized: "%@ 1 second earlier"), label)))
+                LyricChoice(label: "+1 s", selected: false) { by(1) }
+                    .accessibilityLabel(Text(String(format: String(localized: "%@ 1 second later"), label)))
+            }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func commit(_ f: Double, _ t: Double) {
