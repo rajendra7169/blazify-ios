@@ -73,6 +73,20 @@ enum WhatsNewCatalog {
 
     /// Newest first.
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "0.8.0", entries: [
+            WhatsNewEntry(id: "any_lyrics_video",
+                          heading: "A video from *any lyrics*",
+                          description: "Lyrics without timing, like most Nepali and Hindi songs, can become a video too. Move the part until the words match the singing.",
+                          demo: .lyricVideo, icon: "film", kind: .improved),
+            WhatsNewEntry(id: "wrapped_button",
+                          heading: "*Wrapped* is one tap away",
+                          description: "The Wrapped button on the greeting card opens your year, and closing the Wrapped card now asks first.",
+                          demo: .wrapped, icon: "party.popper", kind: .improved),
+            WhatsNewEntry(id: "long_words",
+                          heading: "Library fits *long words*",
+                          description: "In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title.",
+                          demo: .tapIcon, icon: "books.vertical", kind: .fixed),
+        ]),
         WhatsNewRelease(version: "0.7.0", entries: [
             WhatsNewEntry(id: "lyric_video",
                           heading: "Lyrics as a *video*",

@@ -790,3 +790,11 @@
 /* What's new in 0.7.0: playlist import */
 "Bring playlists from *any app*" = "*जुनसुकै एप*बाट प्लेलिस्ट ल्याउनुहोस्";
 "Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song." = "Spotify, Apple Music, YouTube Music, JioSaavn, Deezer वा Gaana को लिङ्क टाँस्नुहोस्। Blazify ले एप चिन्छ र हरेक गीत खोजिदिन्छ।";
+
+/* What's new in 0.8.0 */
+"A video from *any lyrics*" = "*जुनसुकै गीतका शब्द*बाट भिडियो";
+"Lyrics without timing, like most Nepali and Hindi songs, can become a video too. Move the part until the words match the singing." = "समय नभएका शब्द, जस्तै धेरैजसो नेपाली र हिन्दी गीतका, अब भिडियो पनि बन्न सक्छन्। शब्द गायनसँग नमिलेसम्म भाग सार्नुहोस्।";
+"*Wrapped* is one tap away" = "*Wrapped* एक ट्याप टाढा मात्र";
+"The Wrapped button on the greeting card opens your year, and closing the Wrapped card now asks first." = "अभिवादन कार्डको Wrapped बटनले तपाईंको वर्ष खोल्छ, र Wrapped कार्ड बन्द गर्नुअघि अब सोधिन्छ।";
+"Library fits *long words*" = "लाइब्रेरीमा *लामा शब्द* पनि अटाउँछन्";
+"In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title." = "हिन्दी र लामा शब्द भएका अरू भाषामा, साँघुरा फोनमा र ठूला अक्षरसँग, इम्पोर्ट बटन शीर्षकको छेउमा अटाउन छोटो हुन्छ।";

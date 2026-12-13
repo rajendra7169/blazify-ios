@@ -790,3 +790,11 @@
 /* What's new in 0.7.0: playlist import */
 "Bring playlists from *any app*" = "Bring playlists from *any app*";
 "Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song." = "Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song.";
+
+/* What's new in 0.8.0 */
+"A video from *any lyrics*" = "A video from *any lyrics*";
+"Lyrics without timing, like most Nepali and Hindi songs, can become a video too. Move the part until the words match the singing." = "Lyrics without timing, like most Nepali and Hindi songs, can become a video too. Move the part until the words match the singing.";
+"*Wrapped* is one tap away" = "*Wrapped* is one tap away";
+"The Wrapped button on the greeting card opens your year, and closing the Wrapped card now asks first." = "The Wrapped button on the greeting card opens your year, and closing the Wrapped card now asks first.";
+"Library fits *long words*" = "Library fits *long words*";
+"In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title." = "In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title.";
