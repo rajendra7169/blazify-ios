@@ -636,8 +636,10 @@
 /* Playlist import */
 "Import" = "आयात गर्नुहोस्";
 "Import playlist" = "प्लेलिस्ट आयात गर्नुहोस्";
-"Bring a playlist over from another app. Pick where it is:" = "अर्को एपबाट प्लेलिस्ट यहाँ ल्याउनुहोस्। त्यो कहाँ छ, छान्नुहोस्:";
 "Paste the link" = "लिंक टाँस्नुहोस्";
-"Open the playlist in %@, tap Share, then Copy link and paste it here. The playlist has to be public." = "%@ मा प्लेलिस्ट खोल्नुहोस्, सेयरमा ट्याप गर्नुहोस्, अनि लिंक कपी गरेर यहाँ टाँस्नुहोस्। प्लेलिस्ट सार्वजनिक हुनुपर्छ।";
 "%@ only shares the first %lld songs of this list, so anything after that was not imported." = "%1$@ ले यो सूचीका पहिला %2$lld गीत मात्र दिन्छ, त्यसैले त्यसपछिका गीत आयात भएनन्।";
 "Could not read that playlist. Check the link, and that the playlist is public." = "त्यो प्लेलिस्ट पढ्न सकिएन। लिंक जाँच्नुहोस्, र प्लेलिस्ट सार्वजनिक छ कि छैन हेर्नुहोस्।";
+"Paste a playlist link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana." = "Spotify, Apple Music, YouTube Music, JioSaavn, Deezer वा Gaana बाट कुनै प्लेलिस्टको लिंक टाँस्नुहोस्।";
+"In the other app, open the playlist, tap Share, then Copy link. It has to be public." = "अर्को एपमा प्लेलिस्ट खोल्नुहोस्, सेयरमा ट्याप गर्नुहोस्, अनि लिंक कपी गर्नुहोस्। प्लेलिस्ट सार्वजनिक हुनुपर्छ।";
+"Link from %@. Tap Import to bring it over." = "%@ को लिंक। ल्याउन आयात गर्नुहोस् मा ट्याप गर्नुहोस्।";
+"This isn't a playlist or album link from one of these apps." = "यो यीमध्ये कुनै एपको प्लेलिस्ट वा एल्बमको लिंक होइन।";

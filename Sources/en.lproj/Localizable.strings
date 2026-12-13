@@ -636,8 +636,10 @@
 /* Playlist import */
 "Import" = "Import";
 "Import playlist" = "Import playlist";
-"Bring a playlist over from another app. Pick where it is:" = "Bring a playlist over from another app. Pick where it is:";
 "Paste the link" = "Paste the link";
-"Open the playlist in %@, tap Share, then Copy link and paste it here. The playlist has to be public." = "Open the playlist in %@, tap Share, then Copy link and paste it here. The playlist has to be public.";
 "%@ only shares the first %lld songs of this list, so anything after that was not imported." = "%1$@ only shares the first %2$lld songs of this list, so anything after that was not imported.";
 "Could not read that playlist. Check the link, and that the playlist is public." = "Could not read that playlist. Check the link, and that the playlist is public.";
+"Paste a playlist link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana." = "Paste a playlist link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana.";
+"In the other app, open the playlist, tap Share, then Copy link. It has to be public." = "In the other app, open the playlist, tap Share, then Copy link. It has to be public.";
+"Link from %@. Tap Import to bring it over." = "Link from %@. Tap Import to bring it over.";
+"This isn't a playlist or album link from one of these apps." = "This isn't a playlist or album link from one of these apps.";

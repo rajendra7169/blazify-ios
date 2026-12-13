@@ -16,29 +16,35 @@ struct ImportLogoStack: View {
     let size: CGFloat
     let ring: Color
     var sources: [ImportSource] = ImportSource.allCases
+    /// The app a pasted link belongs to: its mark lifts and grows while the others fade back.
+    var highlight: ImportSource? = nil
 
     var body: some View {
         let step = size * 0.62
         ZStack(alignment: .leading) {
             ForEach(Array(sources.enumerated()), id: \.element) { index, source in
+                let picked = highlight == source
                 Image(bundleImage: source.logo)
                     .resizable()
                     .scaledToFill()
                     .frame(width: size, height: size)
                     .clipShape(Circle())
                     .overlay(Circle().stroke(ring, lineWidth: size / 16))
-                    .offset(x: step * CGFloat(index))
+                    .scaleEffect(picked ? 1.22 : 1)
+                    .offset(x: step * CGFloat(index), y: picked ? -size * 0.18 : 0)
+                    .opacity(highlight == nil || picked ? 1 : 0.35)
+                    .zIndex(picked ? 1 : 0)
             }
         }
         .frame(width: size + step * CGFloat(max(sources.count - 1, 0)), height: size, alignment: .leading)
+        .animation(.spring(response: 0.42, dampingFraction: 0.55), value: highlight)
     }
 }
 
 /// Paste a link from another music app, get the playlist here.
 ///
-/// First the apps are listed, each with its own mark; picking one opens its row into a link
-/// field with the Import button beside it. A link from a different app than the one picked is
-/// taken for what it is. The work is a search per song, so it takes a while: songs travel from
+/// One field takes a link from any of the six apps: which app it is from is read off the link
+/// itself, so nothing needs picking first, and its mark pops into the field. The work is a search per song, so it takes a while: songs travel from
 /// the app's mark to Blazify's, and at the end it says plainly how many were found.
 struct PlaylistImportDialog: View {
     @Environment(\.palette) private var palette
@@ -49,7 +55,6 @@ struct PlaylistImportDialog: View {
     var onImported: () -> Void = {}
     @ObservedObject private var auth = Auth.shared
 
-    @State private var picked: ImportSource?
     @State private var link = ""
     @State private var running = false
     @State private var done = 0
@@ -60,7 +65,6 @@ struct PlaylistImportDialog: View {
     /// The card's contents at their own height, so the card is never taller than
     /// them but can shrink to the room above the keyboard and scroll instead.
     @State private var contentHeight: CGFloat = 0
-    @State private var fieldFocused = false
 
     /// Held apart from the presentation so the scrim and the card can fade in
     /// after the cover itself is up: a cover slides in from the bottom, which is
@@ -76,24 +80,17 @@ struct PlaylistImportDialog: View {
                 .onTapGesture { if !running { close() } }
 
             VStack(spacing: 12) {
-                // A card slides up whole when the keyboard opens, which leaves a field low
-                // in the list half under it once typing starts. Held to the room above the
-                // keyboard, the list scrolls instead, so the open app's field stays in sight.
-                ScrollViewReader { proxy in
-                    ScrollView(showsIndicators: false) {
-                        contents
-                            .background(GeometryReader { geo in
-                                Color.clear.preference(key: ImportContentHeight.self, value: geo.size.height)
-                            })
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(maxHeight: contentHeight > 0 ? contentHeight : nil)
-                    .onPreferenceChange(ImportContentHeight.self) { contentHeight = $0 }
-                    .onChange(of: fieldFocused) { if fieldFocused { reveal(proxy) } }
-                    // Typing scrolls only far enough for the cursor, which can leave the hint
-                    // under the keyboard; each change brings the whole open part back.
-                    .onChange(of: link) { if fieldFocused { reveal(proxy, tries: 1) } }
+                // Held to the room above the keyboard, the card scrolls rather than slide
+                // up whole and leave the field half under it.
+                ScrollView(showsIndicators: false) {
+                    contents
+                        .background(GeometryReader { geo in
+                            Color.clear.preference(key: ImportContentHeight.self, value: geo.size.height)
+                        })
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: contentHeight > 0 ? contentHeight : nil)
+                .onPreferenceChange(ImportContentHeight.self) { contentHeight = $0 }
 
                 buttons.padding(.top, 2)
             }
@@ -121,8 +118,8 @@ struct PlaylistImportDialog: View {
                     finished: outcome != nil,
                     fraction: total > 0 ? Double(done) / Double(total) : 0)
             } else {
-                ImportLogoStack(size: 40, ring: palette.surfaceHigh)
-                    .padding(.top, 4)
+                ImportLogoStack(size: 40, ring: palette.surfaceHigh, highlight: ImportSource.of(link))
+                    .padding(.top, 10)
             }
 
             Text("Import playlist")
@@ -140,17 +137,6 @@ struct PlaylistImportDialog: View {
         }
     }
 
-    /// Scrolls the open app's field, button and hint above the keyboard. The tries spread
-    /// over the keyboard's slide-in, as the card only shrinks once it is up.
-    private func reveal(_ proxy: ScrollViewProxy, tries: Int = 4) {
-        guard let open = picked else { return }
-        for attempt in 1...tries {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15 * Double(attempt)) {
-                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(open, anchor: .bottom) }
-            }
-        }
-    }
-
     /// Fades out before it goes, so closing is as quiet as opening.
     private func close() {
         withAnimation(.easeOut(duration: 0.18)) { shown = false }
@@ -160,30 +146,32 @@ struct PlaylistImportDialog: View {
     // MARK: - The three states
 
     private var form: some View {
-        VStack(spacing: 10) {
+        // Which app the link is from is read off the link itself.
+        let detected = ImportSource.of(link)
+        let wrong = !link.trimmingCharacters(in: .whitespaces).isEmpty && detected == nil
+        return VStack(spacing: 10) {
             if !auth.isLoggedIn {
                 note("Sign in to import a playlist — it is kept on your account.")
             }
-            note("Bring a playlist over from another app. Pick where it is:")
-            VStack(spacing: 6) {
-                ForEach(ImportSource.allCases) { source in
-                    ImportSourceRow(
-                        source: source,
-                        open: picked == source,
-                        link: $link,
-                        failure: picked == source ? failure : nil,
-                        canImport: auth.isLoggedIn,
-                        focused: $fieldFocused,
-                        onTap: {
-                            withAnimation(.easeInOut(duration: 0.22)) {
-                                picked = picked == source ? nil : source
-                            }
-                            failure = nil
-                        },
-                        onImport: { start(source) })
-                    .id(source)
+            note("Paste a playlist link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana.")
+            ImportLinkField(link: $link, detected: detected, failed: failure != nil,
+                            enabled: auth.isLoggedIn, onImport: start)
+                .padding(.top, 2)
+            Group {
+                if let failure {
+                    Text(verbatim: failure)
+                } else if wrong {
+                    Text("This isn't a playlist or album link from one of these apps.")
+                } else if let detected {
+                    Text("Link from \(detected.label). Tap Import to bring it over.")
+                } else {
+                    Text("In the other app, open the playlist, tap Share, then Copy link. It has to be public.")
                 }
             }
+            .font(.blaze(12))
+            .foregroundStyle(failure != nil || wrong ? Color.red : palette.onSurfaceVariant)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6)
         }
         .onChange(of: link) { failure = nil }
     }
@@ -260,9 +248,8 @@ struct PlaylistImportDialog: View {
             .multilineTextAlignment(.center)
     }
 
-    private func start(_ picked: ImportSource) {
-        // A link from another app than the one picked is taken for what it is.
-        let from = ImportSource.of(link) ?? picked
+    private func start() {
+        guard let from = ImportSource.of(link) else { return }
         let pasted = link
         working = from
         running = true
@@ -287,84 +274,24 @@ struct PlaylistImportDialog: View {
     }
 }
 
-/// One app: its mark and name; picked, it opens into the link field and the Import button.
-private struct ImportSourceRow: View {
-    @Environment(\.palette) private var palette
-    let source: ImportSource
-    let open: Bool
-    @Binding var link: String
-    let failure: String?
-    let canImport: Bool
-    @Binding var focused: Bool
-    let onTap: () -> Void
-    let onImport: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button(action: onTap) {
-                HStack(spacing: 12) {
-                    Image(bundleImage: source.logo)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 32, height: 32)
-                        .clipShape(Circle())
-                    Text(verbatim: source.label)
-                        .font(.blaze(16, .semibold))
-                        .foregroundStyle(palette.onSurface)
-                    Spacer(minLength: 0)
-                    Image(systemName: open ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(palette.onSurfaceVariant)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if open {
-                VStack(alignment: .leading, spacing: 8) {
-                    ImportLinkField(link: $link, failed: failure != nil,
-                                    enabled: canImport, focused: $focused, onImport: onImport)
-                    if let failure {
-                        Text(verbatim: failure)
-                            .font(.blaze(12))
-                            .foregroundStyle(Color.red)
-                    } else {
-                        Text("Open the playlist in \(source.label), tap Share, then Copy link and paste it here. The playlist has to be public.")
-                            .font(.blaze(12))
-                            .foregroundStyle(palette.onSurfaceVariant)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .background(palette.onSurface.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-}
-
 /// The link field and the Import button as one connected pair: each keeps a round outer end
 /// and a nearly square inner edge, with a thin gap between them. Slim, so it reads as one line.
 struct ImportLinkField: View {
     @Environment(\.palette) private var palette
     @Binding var link: String
+    /// The app the link is from: its mark takes the link icon's place.
+    let detected: ImportSource?
     let failed: Bool
     var enabled = true
-    @Binding var focused: Bool
     let onImport: () -> Void
-
-    @FocusState private var editing: Bool
 
     private let height: CGFloat = 44
     private let inner: CGFloat = 6
 
     var body: some View {
         let outer = height / 2
-        let usable = ImportSource.of(link) != nil && enabled
-        let wrong = failed || (!link.trimmingCharacters(in: .whitespaces).isEmpty && ImportSource.of(link) == nil)
+        let usable = detected != nil && enabled
+        let wrong = failed || (!link.trimmingCharacters(in: .whitespaces).isEmpty && detected == nil)
         let fieldShape = UnevenRoundedRectangle(topLeadingRadius: outer, bottomLeadingRadius: outer,
                                                 bottomTrailingRadius: inner, topTrailingRadius: inner,
                                                 style: .continuous)
@@ -373,12 +300,27 @@ struct ImportLinkField: View {
                                                  style: .continuous)
         HStack(spacing: 3) {
             HStack(spacing: 8) {
-                Image(systemName: "link")
-                    .font(.system(size: 14))
-                    .foregroundStyle(palette.onSurfaceVariant)
+                // The link icon turns into the app's own mark the moment its link is recognised.
+                ZStack {
+                    if let app = detected {
+                        Image(bundleImage: app.logo)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 24, height: 24)
+                            .clipShape(Circle())
+                            .accessibilityLabel(Text(verbatim: app.label))
+                            .transition(.scale(scale: 0.3).combined(with: .opacity))
+                            .id(app)
+                    } else {
+                        Image(systemName: "link")
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.onSurfaceVariant)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
+                }
+                .frame(width: 24, height: 24)
+                .animation(.spring(response: 0.35, dampingFraction: 0.5), value: detected)
                 TextField("Paste the link", text: $link)
-                    .focused($editing)
-                    .onChange(of: editing) { focused = editing }
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -387,6 +329,22 @@ struct ImportLinkField: View {
                     .font(.blaze(14))
                     .foregroundStyle(palette.onSurface)
                     .tint(palette.accent)
+                if link.isEmpty {
+                    // The clipboard is read on the tap, never while drawing: a body that
+                    // reads it puts the system's paste notice on screen at every refresh.
+                    Button {
+                        if let pasted = UIPasteboard.general.string {
+                            link = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                    } label: {
+                        Text("Paste")
+                            .font(.blaze(13, .semibold))
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(.leading, 14)
             .padding(.trailing, 10)
