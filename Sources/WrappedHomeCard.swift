@@ -40,16 +40,6 @@ private enum WrappedWall {
     static let driftX: CGFloat = sin(-tilt * .pi / 180)
     static let driftY: CGFloat = cos(-tilt * .pi / 180)
 
-    /// The wall keeps still where motion costs more than it gives: phones under 3 GB or with four
-    /// cores or fewer, Low Power Mode, and Reduce Motion.
-    @MainActor static func keepsStill() -> Bool {
-        let info = ProcessInfo.processInfo
-        return info.physicalMemory < 3 * 1024 * 1024 * 1024
-            || info.activeProcessorCount <= 4
-            || info.isLowPowerModeEnabled
-            || UIAccessibility.isReduceMotionEnabled
-    }
-
     /// The last wall drawn, so the card coming back into view shows it at once.
     @MainActor static var last: (key: String, image: UIImage)?
 
@@ -236,14 +226,16 @@ struct WrappedHomeCard: View {
                     .onChange(of: geo.size) { _, new in size = new }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        // Only a little rounded, like the song and playlist covers around it on Home.
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         // The whole card opens Wrapped; the ✕ and Open keep their own taps.
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .onTapGesture(perform: onOpen)
         .padding(16)
         .task(id: wallKey) { await drawWall() }
         .onAppear {
-            if !WrappedWall.keepsStill() { drifting = true }
+            // Still on low-end phones, in Low Power Mode and with Reduce Motion on.
+            if !WrappedMotion.calm() { drifting = true }
         }
         .onDisappear {
             var still = Transaction()

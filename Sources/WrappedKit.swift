@@ -39,6 +39,17 @@ extension EnvironmentValues {
         get { self[WrappedPaletteKey.self] }
         set { self[WrappedPaletteKey.self] = newValue }
     }
+
+    /// The room the top bar takes. Pages are drawn under it, so their light reaches the top of the
+    /// screen; only their content keeps clear of it.
+    var wrappedTopInset: CGFloat {
+        get { self[WrappedTopInsetKey.self] }
+        set { self[WrappedTopInsetKey.self] = newValue }
+    }
+}
+
+private struct WrappedTopInsetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
 }
 
 /// The scoreboard face for every big number: condensed, bold and leaning.
@@ -59,12 +70,14 @@ struct WrappedPage<Content: View>: View {
     var particles = 14
     @ViewBuilder var content: () -> Content
     @Environment(\.wrappedPalette) private var palette
+    @Environment(\.wrappedTopInset) private var topInset
 
     var body: some View {
         ZStack {
             palette.background
             WrappedParticles(count: particles)
             content()
+                .padding(.top, topInset)
         }
     }
 }
@@ -74,6 +87,7 @@ struct WrappedPage<Content: View>: View {
 struct WrappedParticles: View {
     let count: Int
     @Environment(\.wrappedPalette) private var palette
+    @Environment(\.wrappedBeat) private var beat
 
     private struct Particle {
         let x, y, size, speed, wobble, phase, alpha: Double
@@ -99,6 +113,7 @@ struct WrappedParticles: View {
         let strength = palette.dark ? 1.0 : 0.75
         TimelineView(.animation) { context in
             let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
+            let kick = beat.sample(context.date).pulse
             Canvas { ctx, size in
                 var flame = ctx.resolve(Image(bundleImage: "blaze_logo_white").renderingMode(.template))
                 var note = ctx.resolve(Image(systemName: "music.note"))
@@ -110,8 +125,10 @@ struct WrappedParticles: View {
                     var c = ctx
                     c.translateBy(x: x * size.width, y: y * size.height)
                     c.rotate(by: .degrees(sin(t * p.wobble * 0.8 + p.phase) * 16))
-                    c.opacity = min(p.alpha * (p.warm ? 1.7 : 1) * edge * strength, 1)
-                    let rect = CGRect(x: -p.size / 2, y: -p.size / 2, width: p.size, height: p.size)
+                    // Each kick lifts them a size and lights them up.
+                    c.opacity = min(p.alpha * (p.warm ? 1.7 : 1) * edge * strength * (1 + 1.6 * kick), 1)
+                    let s = p.size * (1 + 0.22 * kick)
+                    let rect = CGRect(x: -s / 2, y: -s / 2, width: s, height: s)
                     let tint = p.warm ? palette.accent : palette.text
                     if p.flame {
                         flame.shading = .color(tint)
@@ -259,6 +276,7 @@ struct WrappedScoreNumber: View {
         WrappedScoreCanvas(roll: roll, land: land, layout: layout, color: color ?? palette.text,
                            accent: palette.accent, stripe: stripe)
             .frame(width: layout.width + overhang * 2, height: layout.height + 2 + 7)
+            .wrappedBeatScale(0.035)
             .frame(maxWidth: .infinity)
             .onAppear { start() }
             .onChange(of: play) { _, _ in start() }
@@ -410,11 +428,16 @@ struct WrappedSoundRings: View {
     let baseRadius: CGFloat
     var period: Double = 2.4
     var strength: Double = 1
+    /// How much brighter the rings get on each kick of the music (0 leaves them be).
+    var beatBoost: Double = 0
     @Environment(\.wrappedPalette) private var palette
+    @Environment(\.wrappedBeat) private var beat
 
     var body: some View {
         TimelineView(.animation) { context in
             let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+            let strength = beatBoost > 0
+                ? self.strength * (1 + beatBoost * beat.sample(context.date).pulse) : self.strength
             Canvas { ctx, size in
                 let c = CGPoint(x: size.width / 2, y: size.height / 2)
                 for k in 0..<3 {
@@ -444,8 +467,9 @@ struct WrappedHeroArt: View {
         Group {
             if circle {
                 ZStack {
-                    WrappedSoundRings(baseRadius: size / 2, period: 2.4, strength: min(max(out, 0), 1))
+                    WrappedSoundRings(baseRadius: size / 2, period: 2.4, strength: min(max(out, 0), 1), beatBoost: 1.5)
                     WrappedArt(url: url, size: size, circle: true, ring: 2)
+                        .wrappedBeatScale(0.04)
                 }
                 .frame(width: size * 1.5, height: size * 1.5)
             } else {
@@ -465,6 +489,7 @@ struct WrappedHeroArt: View {
                     .frame(width: disc, height: disc)
                     .offset(x: (size - disc) / 2 + slide * out)
                     WrappedArt(url: url, size: size, circle: false)
+                        .wrappedBeatScale(0.03)
                         .shadow(color: .black.opacity(palette.dark ? 0 : 0.25), radius: palette.dark ? 0 : 10, y: 4)
                 }
                 .frame(width: size + slide, height: size, alignment: .leading)
@@ -573,6 +598,7 @@ struct WrappedRankRow: View {
     let subtitle: String
     let circle: Bool
     @Environment(\.wrappedPalette) private var palette
+    @Environment(\.wrappedBeat) private var beat
 
     var body: some View {
         let first = rank == 1
@@ -598,7 +624,17 @@ struct WrappedRankRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, first ? 12 : 8)
-        .background(first ? palette.card : Color.clear)
+        .background {
+            if first {
+                // Number one's card lights up on each kick.
+                ZStack {
+                    palette.card
+                    TimelineView(.animation) { context in
+                        palette.accent.opacity(0.06 + 0.16 * beat.sample(context.date).pulse)
+                    }
+                }
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
@@ -621,13 +657,16 @@ struct WrappedColumn<Content: View>: View {
 struct WrappedPulseLogo: View {
     let size: CGFloat
     @State private var enter: Double = 0
+    @Environment(\.wrappedBeat) private var music
 
     var body: some View {
         ZStack {
             WrappedSoundRings(baseRadius: size * 0.48, period: 1.5, strength: min(max(enter, 0), 1))
             TimelineView(.animation) { context in
                 let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.5) / 1.5
-                let beat = t < 0.1 ? t / 0.1 : exp(-(t - 0.1) * 10)
+                // The song's own kick once music is heard; a steady beat of its own until then.
+                let heard = music.sample(context.date)
+                let beat = heard.level > 0.02 ? heard.pulse * 1.4 : (t < 0.1 ? t / 0.1 : exp(-(t - 0.1) * 10))
                 let e = enter
                 Image(bundleImage: "blaze_logo")
                     .resizable()

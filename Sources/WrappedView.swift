@@ -25,50 +25,56 @@ struct WrappedView: View {
 
     var body: some View {
         let palette = WrappedPalette.of(dark: appPalette.dark)
-        VStack(spacing: 0) {
-            topBar(palette)
-            ZStack {
-                ScrollView(.vertical) {
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(pages.enumerated()), id: \.element) { index, kind in
-                            content(kind)
-                                .containerRelativeFrame([.horizontal, .vertical])
-                                .background {
-                                    GeometryReader { geo in
-                                        Color.clear.preference(
-                                            key: WrappedScrollKey.self,
-                                            value: CGFloat(index) - geo.frame(in: .scrollView).minY / max(geo.size.height, 1))
+        GeometryReader { screen in
+            ZStack(alignment: .top) {
+                // The pages run under the top bar, so their light fills the screen; their content
+                // is kept clear of the bar.
+                ZStack {
+                    ScrollView(.vertical) {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(pages.enumerated()), id: \.element) { index, kind in
+                                content(kind)
+                                    .containerRelativeFrame([.horizontal, .vertical])
+                                    .background {
+                                        GeometryReader { geo in
+                                            Color.clear.preference(
+                                                key: WrappedScrollKey.self,
+                                                value: CGFloat(index) - geo.frame(in: .scrollView).minY / max(geo.size.height, 1))
+                                        }
                                     }
-                                }
-                                .modifier(WrappedSinkBack(dark: palette.dark))
-                                .id(kind)
+                                    .modifier(WrappedSinkBack(dark: palette.dark))
+                                    .id(kind)
+                            }
                         }
+                        .scrollTargetLayout()
                     }
-                    .scrollTargetLayout()
-                }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $page)
-                .scrollIndicators(.hidden)
-                .onPreferenceChange(WrappedScrollKey.self) { value in
-                    if let value { scroll.position = value }
-                }
+                    .scrollTargetBehavior(.paging)
+                    .scrollPosition(id: $page)
+                    .scrollIndicators(.hidden)
+                    .onPreferenceChange(WrappedScrollKey.self) { value in
+                        if let value { scroll.position = value }
+                    }
 
-                WrappedProgress(tracker: scroll, count: pages.count)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                    .allowsHitTesting(false)
+                    WrappedProgress(tracker: scroll, count: pages.count)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                        .allowsHitTesting(false)
 
-                let index = page.flatMap { pages.firstIndex(of: $0) } ?? 0
-                if index >= 2, index < pages.count - 1 {
-                    WrappedSwipeHint()
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, 18)
-                        .transition(.opacity.animation(.easeIn(duration: 0.6).delay(1.8)))
-                        .id(index)
+                    let index = page.flatMap { pages.firstIndex(of: $0) } ?? 0
+                    if index >= 2, index < pages.count - 1 {
+                        WrappedSwipeHint()
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                            .padding(.bottom, 18)
+                            .transition(.opacity.animation(.easeIn(duration: 0.6).delay(1.8)))
+                            .id(index)
+                    }
                 }
+                .environment(\.wrappedTopInset, screen.safeAreaInsets.top + 56)
+                .ignoresSafeArea(edges: [.top, .bottom])
+                topBar(palette)
             }
-            .ignoresSafeArea(edges: .bottom)
         }
         .background(palette.background.ignoresSafeArea())
+        .environment(\.wrappedBeat, audio.beat)
         .environment(\.wrappedPalette, palette)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
@@ -98,34 +104,46 @@ struct WrappedView: View {
 
     private func topBar(_ palette: WrappedPalette) -> some View {
         HStack(spacing: 0) {
+            // Round backs so the buttons read on any page behind them.
             Button(action: onClose) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(palette.text)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 42, height: 42)
+                    .background(palette.text.opacity(0.10), in: Circle())
             }
+            .padding(.horizontal, 4)
             .accessibilityLabel(Text("Back"))
-            // The Blaze stamp on every page: glyph, BLAZIFY WRAPPED and the year.
+            // The Blaze stamp on every page: glyph, BLAZIFY WRAPPED and the year, and the music's
+            // beat beside it.
             HStack(spacing: 8) {
                 Image(bundleImage: "blaze_logo_white")
                     .renderingMode(.template)
                     .resizable().scaledToFit()
                     .frame(width: 18, height: 18)
                     .foregroundStyle(palette.accent)
+                    .wrappedBeatScale(0.18)
                 Text(verbatim: "BLAZIFY " + String(localized: "Wrapped").uppercased() + " \(WrappedYear.year())")
                     .font(.system(size: 13, weight: .bold))
                     .tracking(2)
                     .foregroundStyle(palette.text)
                     .lineLimit(1)
+                WrappedBeatBars()
+                    .padding(.leading, 2)
             }
+            .padding(.leading, 8)
             Spacer(minLength: 0)
             Button { audio.toggleMute() } label: {
                 Image(systemName: audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(palette.text)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 42, height: 42)
+                    .background(palette.text.opacity(0.10), in: Circle())
             }
+            .padding(.horizontal, 4)
             .accessibilityLabel(Text(audio.isMuted ? "Unmute" : "Mute"))
+            // As much room at the right edge as the back button has at the left.
+            Spacer().frame(width: 8)
         }
         .padding(.horizontal, 4)
         .frame(height: 56)
@@ -312,10 +330,13 @@ struct WrappedSinkBack: ViewModifier {
     func body(content: Content) -> some View {
         content.visualEffect { effect, proxy in
             let height = max(proxy.size.height, 1)
-            let gone = min(max(-proxy.frame(in: .scrollView).minY / height, 0), 1)
+            let minY = proxy.frame(in: .scrollView).minY
+            let gone = min(max(-minY / height, 0), 1)
+            // The page coming in rises forward a little as it slides over.
+            let coming = min(max(minY / height, 0), 1)
             return effect
                 .offset(y: height * gone * 0.55)
-                .scaleEffect(1 - 0.10 * gone)
+                .scaleEffect(1 - 0.10 * gone - 0.04 * coming)
                 .brightness(-(dark ? 0.7 : 0.35) * gone)
         }
     }

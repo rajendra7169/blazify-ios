@@ -61,6 +61,18 @@ final class WrappedAudio: ObservableObject {
     private var watchJob: Task<Void, Never>?
     private var paused = false
 
+    // Each player's beat meter, and how much of what is heard comes from it (the fade's share,
+    // not the mute: the pages keep moving with the music when the sound is off).
+    private var meters: [ObjectIdentifier: WrappedBeatDetector] = [:]
+    private var weights: [ObjectIdentifier: Double] = [:]
+
+    /// The beat of what is heard, for the pages to move with.
+    let beat = WrappedBeat()
+
+    init() {
+        beat.source = { [weak self] in self?.beatNow() ?? WrappedBeatSample() }
+    }
+
     private var master: Float { isMuted ? 0 : 1 }
     private var isSwitching: Bool { switchToken != nil }
     private var isFading: Bool { fadeToken != nil }
@@ -193,7 +205,9 @@ final class WrappedAudio: ObservableObject {
             fadeJob?.cancel()
             fadeToken = nil
             standby?.pause()
+            if let standby { weights[ObjectIdentifier(standby)] = 0 }
             active?.volume = master
+            if let active { weights[ObjectIdentifier(active)] = 1 }
         }
         let player: AVPlayer = standby ?? AVPlayer()
         standby = player
@@ -202,6 +216,12 @@ final class WrappedAudio: ObservableObject {
         player.volume = 0
         let asset = AVURLAsset(url: clip.url, options: [AVURLAssetHTTPUserAgentKey: YouTube.visionUA])
         let item = AVPlayerItem(asset: asset)
+        // The beat is heard from the song's own sound on its way out, no microphone.
+        let meter = WrappedBeatDetector()
+        item.audioMix = await WrappedBeatTap.audioMix(for: asset, detector: meter)
+        guard !Task.isCancelled, standby === player else { return false }
+        meters[ObjectIdentifier(player)] = meter
+        weights[ObjectIdentifier(player)] = 0
         player.replaceCurrentItem(with: item)
         // A seek before the song is ready is dropped, so wait for it (ten seconds at most).
         var waited = 0
@@ -271,14 +291,22 @@ final class WrappedAudio: ObservableObject {
                 guard let self, !Task.isCancelled, self.fadeToken == token else { return }
                 let t = Double(i) / Double(steps)
                 // Equal power, so the middle of the fade is not a dip in loudness.
-                incoming.volume = Float(sin(t * Double.pi / 2)) * self.master
-                outgoing?.volume = Float(cos(t * Double.pi / 2)) * self.master
+                let rise = sin(t * Double.pi / 2)
+                let fall = cos(t * Double.pi / 2)
+                incoming.volume = Float(rise) * self.master
+                self.weights[ObjectIdentifier(incoming)] = rise
+                if let outgoing {
+                    outgoing.volume = Float(fall) * self.master
+                    self.weights[ObjectIdentifier(outgoing)] = fall
+                }
                 try? await Task.sleep(nanoseconds: UInt64(Self.fadeStep * 1_000_000_000))
             }
             guard let self, !Task.isCancelled, self.fadeToken == token else { return }
             incoming.volume = self.master
+            self.weights[ObjectIdentifier(incoming)] = 1
             outgoing?.pause()
             outgoing?.volume = 0
+            if let outgoing { self.weights[ObjectIdentifier(outgoing)] = 0 }
             self.fadeToken = nil
             // Only now is the spare player free for the song after this one.
             self.preloadNext()
@@ -331,6 +359,20 @@ final class WrappedAudio: ObservableObject {
         preload(following)
     }
 
+    /// The kick and loudness of what is heard, each player's in its share of the fade.
+    private func beatNow() -> WrappedBeatSample {
+        var sample = WrappedBeatSample()
+        for player in [active, standby].compactMap({ $0 }) {
+            let key = ObjectIdentifier(player)
+            guard let meter = meters[key], let weight = weights[key], weight > 0 else { continue }
+            let now = player.currentTime().seconds
+            guard now.isFinite else { continue }
+            sample.pulse += meter.pulse(at: now) * weight
+            sample.level += meter.level(at: now) * weight
+        }
+        return sample
+    }
+
     func toggleMute() {
         isMuted.toggle()
         if !isFading { active?.volume = master }
@@ -365,6 +407,8 @@ final class WrappedAudio: ObservableObject {
         standby = nil
         activeId = nil
         standbyId = nil
+        meters.removeAll()
+        weights.removeAll()
     }
 }
 
