@@ -1031,7 +1031,8 @@ final class Player: ObservableObject {
             seek(to: 0)
         } else {
             repeatCurrentSong(times: 0)
-            index -= 1
+            // Offline, the nearest saved song further back (OfflinePrevious.swift).
+            index = offlinePreviousIndex() ?? (index - 1)
             loadCurrent()
         }
     }
