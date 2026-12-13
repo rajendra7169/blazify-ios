@@ -534,3 +534,16 @@
 "Turning it up" = "आवाज़ बढ़ा रहे हैं";
 "Adding sparkle" = "चमक जोड़ रहे हैं";
 "Share your year video" = "अपने साल का वीडियो शेयर करें";
+
+/* Lyrics as a video: Your style */
+"Your style" = "आपकी स्टाइल";
+"Text animation" = "टेक्स्ट एनिमेशन";
+"Your photos" = "आपकी फ़ोटो";
+"Add up to %lld. A new one comes with every line." = "%lld तक जोड़ें। हर पंक्ति के साथ नई फ़ोटो आती है।";
+"Add photos" = "फ़ोटो जोड़ें";
+"Remove photo" = "फ़ोटो हटाएँ";
+"Pop" = "पॉप";
+"Typewriter" = "टाइपराइटर";
+"Focus" = "फ़ोकस";
+"Rise" = "उभार";
+"One word" = "एक शब्द";

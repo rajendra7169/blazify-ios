@@ -6,40 +6,50 @@ import UIKit
 /// Blazify Project (C) 2026
 /// Licensed under GPL-3.0
 
-/// One look being made: its progress, the latest frame, and the file when it is done.
+/// One video being made: its progress, the latest frame, and the file when it is done.
 @MainActor
 final class LyricRender: ObservableObject {
-    let look: LyricVideoLook
+    let spec: LyricSpec
     @Published var progress: Double = 0
     @Published var phase: LyricVideoMaker.Phase = .song
     @Published var frame: UIImage?
     var task: Task<URL, Error>?
-
-    init(look: LyricVideoLook) { self.look = look }
-
-    var isActive: Bool { task != nil && file == nil && !failed }
     var file: URL?
     var failed = false
+
+    init(spec: LyricSpec) { self.spec = spec }
+
+    var isActive: Bool { task != nil && file == nil && !failed }
 }
 
 /// The lyric video screen's state: the step it is on, the looks' stills and the renders.
 @MainActor
 final class LyricVideoSession: ObservableObject {
     enum Step: Equatable {
-        case loading, noTiming, pick, making(LyricVideoLook), done(URL), failed
+        case loading, noTiming, pick, making(String), done(URL), failed
     }
 
     let request: LyricVideoRequest
     @Published var step: Step = .loading
     @Published var data: LyricVideoData?
     @Published var look: LyricVideoLook = .cover { didSet { scheduleAhead() } }
+    @Published var style: LyricTextStyle = .karaoke { didSet { customChanged() } }
+    @Published var photos: PhotoSet = .none { didSet { customChanged() } }
+    @Published var addingPhotos = false
     @Published var withSound = true
-    @Published var previews: [LyricVideoLook: UIImage] = [:]
-    @Published var made: Set<LyricVideoLook> = []
-    @Published private(set) var renders: [LyricVideoLook: LyricRender] = [:]
+    // Keyed by the video's id, so each style and set of photos has its own still and file.
+    @Published var previews: [String: UIImage] = [:]
+    @Published var made: Set<String> = []
+    @Published private(set) var renders: [String: LyricRender] = [:]
     private var ahead: Task<Void, Never>?
 
     init(request: LyricVideoRequest) { self.request = request }
+
+    func specOf(_ l: LyricVideoLook) -> LyricSpec {
+        l == .custom ? LyricSpec(look: l, style: style, photos: photos) : LyricSpec(look: l)
+    }
+
+    var spec: LyricSpec { specOf(look) }
 
     func start() async {
         guard data == nil else { return }
@@ -50,39 +60,71 @@ final class LyricVideoSession: ObservableObject {
         data = d
         step = .pick
         // Each still is a real frame, partway through the first line.
-        let t = d.stillTime
-        let stills = await Task.detached(priority: .userInitiated) { () -> [LyricVideoLook: UIImage] in
-            var out: [LyricVideoLook: UIImage] = [:]
-            for l in LyricVideoLook.allCases { out[l] = LyricScenes.still(LyricScenes.make(l, d), t, height: 432) }
-            return out
-        }.value
-        previews = stills
-        for l in LyricVideoLook.allCases where LyricVideoMaker.ready(d, look: l) != nil { made.insert(l) }
+        let specs = LyricVideoLook.allCases.map { specOf($0) }
+        let stills = await LyricVideoSession.stills(d, specs)
+        previews.merge(stills) { _, new in new }
+        for sp in specs where LyricVideoMaker.ready(d, spec: sp) != nil { made.insert(sp.id) }
         scheduleAhead()
     }
 
-    /// The look picked starts being made a moment after it is picked, so Make usually finds
-    /// it done. A look left behind is stopped unless it is nearly done.
+    nonisolated static func stills(_ d: LyricVideoData, _ specs: [LyricSpec]) async -> [String: UIImage] {
+        let t = d.stillTime
+        return await Task.detached(priority: .userInitiated) { () -> [String: UIImage] in
+            var out: [String: UIImage] = [:]
+            for sp in specs { out[sp.id] = LyricScenes.still(LyricScenes.make(sp, d), t, height: 432) }
+            return out
+        }.value
+    }
+
+    /// Your style's still follows its text animation and photos.
+    private func customChanged() {
+        guard let d = data else { return }
+        let sp = specOf(.custom)
+        if look == .custom { scheduleAhead() }
+        guard previews[sp.id] == nil else { return }
+        Task {
+            let still = await LyricVideoSession.stills(d, [sp])
+            previews.merge(still) { _, new in new }
+            if LyricVideoMaker.ready(d, spec: sp) != nil { made.insert(sp.id) }
+        }
+    }
+
+    /// The photos picked, added after the ones already there.
+    func addPhotos(_ picked: [(id: String, data: Data)]) async {
+        guard !picked.isEmpty else { return }
+        addingPhotos = true
+        photos = await LyricVideoMaker.photos(picked, adding: photos)
+        addingPhotos = false
+        look = .custom
+    }
+
+    func removePhoto(at i: Int) {
+        guard photos.images.indices.contains(i) else { return }
+        photos = photos.removing(at: i)
+    }
+
+    /// The video picked starts being made a moment after it is picked, so Make usually finds
+    /// it done. One left behind is stopped unless it is nearly done.
     private func scheduleAhead() {
         ahead?.cancel()
-        guard let d = data, step == .pick, !made.contains(look) else { return }
-        let want = look
+        let want = spec
+        guard let d = data, step == .pick, !made.contains(want.id) else { return }
         ahead = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             guard let self, !Task.isCancelled else { return }
-            for (l, r) in self.renders where l != want && r.isActive && r.progress < 0.6 {
+            for (id, r) in self.renders where id != want.id && r.isActive && r.progress < 0.6 {
                 r.task?.cancel()
-                self.renders[l] = nil
+                self.renders[id] = nil
             }
             _ = self.render(d, want)
         }
     }
 
-    func render(_ d: LyricVideoData, _ l: LyricVideoLook) -> LyricRender {
-        if let r = renders[l], !r.failed, r.task != nil { return r }
-        let r = LyricRender(look: l)
+    func render(_ d: LyricVideoData, _ sp: LyricSpec) -> LyricRender {
+        if let r = renders[sp.id], !r.failed, r.task != nil { return r }
+        let r = LyricRender(spec: sp)
         r.task = Task.detached(priority: .userInitiated) {
-            let url = try await LyricVideoMaker.make(d, look: l, progress: { ph, p in
+            try await LyricVideoMaker.make(d, spec: sp, progress: { ph, p in
                 Task { @MainActor in
                     r.phase = ph
                     r.progress = ph == .song ? p * 0.15 : 0.15 + p * 0.85
@@ -90,17 +132,15 @@ final class LyricVideoSession: ObservableObject {
             }, preview: { image in
                 Task { @MainActor in r.frame = image }
             })
-            return url
         }
-        renders[l] = r
+        renders[sp.id] = r
         Task { [weak self] in
             do {
-                let url = try await r.task!.value
-                r.file = url
-                self?.made.insert(l)
+                r.file = try await r.task!.value
+                self?.made.insert(sp.id)
             } catch {
                 r.failed = true
-                if self?.renders[l] === r { self?.renders[l] = nil }
+                if self?.renders[sp.id] === r { self?.renders[sp.id] = nil }
             }
         }
         return r
@@ -108,20 +148,20 @@ final class LyricVideoSession: ObservableObject {
 
     func make() {
         guard let d = data else { return }
-        let l = look
+        let sp = spec
         UIApplication.shared.isIdleTimerDisabled = true
-        let r = render(d, l)
-        step = .making(l)
+        let r = render(d, sp)
+        step = .making(sp.id)
         Task {
             defer { UIApplication.shared.isIdleTimerDisabled = false }
             do {
                 let file = try await r.task!.value
-                made.insert(l)
+                made.insert(sp.id)
                 step = .done(withSound ? file : try await LyricVideoMaker.withoutSound(file))
             } catch is CancellationError {
                 return
             } catch {
-                renders[l] = nil
+                renders[sp.id] = nil
                 step = .failed
             }
         }
@@ -186,8 +226,8 @@ struct LyricVideoView: View {
             }
         case .pick:
             LyricVideoPick(session: session)
-        case .making(let look):
-            if let r = session.renders[look] {
+        case .making(let id):
+            if let r = session.renders[id] {
                 LyricVideoMaking(render: r, data: session.data)
             } else {
                 ProgressView().tint(Blaze.amber)
@@ -205,50 +245,55 @@ private struct LyricVideoPick: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("BLAZIFY · " + String(localized: "Lyrics").uppercased())
-                .font(.system(size: 12, weight: .bold))
-                .tracking(2.5)
-                .foregroundStyle(Blaze.amber)
-                .padding(.top, 12)
-            Text("Lyrics as a video")
-                .font(.system(size: 40, weight: .heavy))
-                .foregroundStyle(.white)
-                .padding(.top, 10)
-            Text(String(format: String(localized: "%@ · %lld s"), session.request.title,
-                        Int((session.data?.seconds ?? 0).rounded())))
-                .font(.system(size: 15))
-                .foregroundStyle(.white.opacity(0.7))
-                .lineLimit(1)
-                .padding(.top, 12)
-            HStack(spacing: 10) {
-                ForEach(LyricVideoLook.allCases) { l in
-                    LyricLookCard(look: l, preview: session.previews[l], selected: l == session.look,
-                                  ready: session.made.contains(l), render: session.renders[l]) {
-                        session.look = l
-                    }
-                }
-            }
-            .padding(.top, 22)
-            Button { session.withSound.toggle() } label: {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Song in the video")
-                            .font(.system(size: 15, weight: .semibold))
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("BLAZIFY · " + String(localized: "Lyrics").uppercased())
+                            .font(.system(size: 12, weight: .bold))
+                            .tracking(2.5)
+                            .foregroundStyle(Blaze.amber)
+                            .padding(.top, 12)
+                        Text("Lyrics as a video")
+                            .font(.system(size: 40, weight: .heavy))
                             .foregroundStyle(.white)
-                        Text(session.withSound
-                             ? String(localized: "Ready for WhatsApp Status and anywhere else.")
-                             : String(localized: "Add the song yourself in TikTok or Instagram, so the video joins the song's page."))
-                            .font(.system(size: 13))
+                            .padding(.top, 10)
+                        Text(String(format: String(localized: "%@ · %lld s"), session.request.title,
+                                    Int((session.data?.seconds ?? 0).rounded())))
+                            .font(.system(size: 15))
                             .foregroundStyle(.white.opacity(0.7))
-                            .multilineTextAlignment(.leading)
+                            .lineLimit(1)
+                            .padding(.top, 12)
+                        HStack(spacing: 8) {
+                            ForEach(LyricVideoLook.allCases) { l in
+                                let sp = session.specOf(l)
+                                LyricLookCard(look: l, preview: session.previews[sp.id], selected: l == session.look,
+                                              ready: session.made.contains(sp.id), render: session.renders[sp.id]) {
+                                    session.look = l
+                                }
+                            }
+                        }
+                        .padding(.top, 22)
+                        if session.look == .custom, let data = session.data {
+                            LyricStylePanel(session: session, data: data)
+                                .padding(.top, 22)
+                            LyricPhotoRow(session: session)
+                                .padding(.top, 20)
+                        }
+                        soundRow
+                            .padding(.top, 18)
+                            .padding(.bottom, 16)
+                            .id("end")
                     }
-                    Spacer()
-                    Toggle("", isOn: $session.withSound).labelsHidden().tint(Blaze.amber)
+                }
+                // Picking Your style brings its photos and animations into view.
+                .onChange(of: session.look) {
+                    guard session.look == .custom else { return }
+                    Task {
+                        try? await Task.sleep(nanoseconds: 60_000_000)
+                        withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+                    }
                 }
             }
-            .buttonStyle(.plain)
-            .padding(.top, 18)
-            Spacer()
             Text("For personal sharing. Songs and lyrics belong to their owners, and apps may mute or claim videos with music.")
                 .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.35))
@@ -256,6 +301,27 @@ private struct LyricVideoPick: View {
                 .padding(.top, 10)
                 .padding(.bottom, 16)
         }
+    }
+
+    private var soundRow: some View {
+        Button { session.withSound.toggle() } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Song in the video")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text(session.withSound
+                         ? String(localized: "Ready for WhatsApp Status and anywhere else.")
+                         : String(localized: "Add the song yourself in TikTok or Instagram, so the video joins the song's page."))
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+                Toggle("", isOn: $session.withSound).labelsHidden().tint(Blaze.amber)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

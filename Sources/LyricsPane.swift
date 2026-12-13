@@ -102,7 +102,8 @@ struct LyricsPane: View {
             pendingVideo = nil
         }) {
             if let track = player.current, let lines = result?.lines {
-                LyricPickSheet(track: track, lines: lines, duration: knownDuration,
+                LyricPickSheet(track: track, lines: lines, synced: result?.synced ?? false,
+                               duration: knownDuration,
                                position: player.currentTime) { pendingVideo = $0 }
             }
         }

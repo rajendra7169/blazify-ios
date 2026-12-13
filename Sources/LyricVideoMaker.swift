@@ -103,22 +103,47 @@ enum LyricVideoMaker {
         return UIImage(cgImage: cg)
     }
 
+    // MARK: Photos
+
+    /// The person's photos, each cropped to fill the video's frame at the size it is made, so
+    /// a frame never scales a 12-megapixel picture. Photos already cropped are kept, not redone.
+    static func photos(_ picked: [(id: String, data: Data)], adding to: PhotoSet) async -> PhotoSet {
+        await Task.detached(priority: .userInitiated) { () -> PhotoSet in
+            var ids = to.ids
+            var images = to.images
+            for item in picked where !ids.contains(item.id) && ids.count < PhotoSet.maxPhotos {
+                guard let image = UIImage(data: item.data) else { continue }
+                ids.append(item.id)
+                images.append(crop(image, width: CGFloat(outWidth), height: CGFloat(outHeight)))
+            }
+            return PhotoSet(ids: ids, images: images)
+        }.value
+    }
+
+    static func crop(_ image: UIImage, width: CGFloat, height: CGFloat) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { _ in
+            image.draw(in: LV.aspectFill(image.size, in: CGRect(x: 0, y: 0, width: width, height: height)))
+        }
+    }
+
     // MARK: Making
 
     /// Makes the MP4 with the song's sound, or hands back the one already made from the same
     /// lines and look.
-    static func make(_ data: LyricVideoData, look: LyricVideoLook,
+    static func make(_ data: LyricVideoData, spec: LyricSpec,
                      progress: @escaping (Phase, Double) -> Void,
                      preview: @escaping (UIImage) -> Void = { _ in }) async throws -> URL {
-        if let done = ready(data, look: look) { return done }
+        if let done = ready(data, spec: spec) { return done }
         progress(.song, 0)
         let song = try await songFile(data.videoId)
         progress(.song, 1)
         try Task.checkCancellation()
-        let out = file(data, look: look)
+        let out = file(data, spec: spec)
         let picture = dir.appendingPathComponent(out.lastPathComponent + ".picture.mp4")
         try? FileManager.default.removeItem(at: picture)
-        try await encode(scene: LyricScenes.make(look, data), seconds: data.seconds, to: picture,
+        try await encode(scene: LyricScenes.make(spec, data), seconds: data.seconds, to: picture,
                          progress: { progress(.drawing, $0) }, preview: preview)
         try Task.checkCancellation()
         let part = dir.appendingPathComponent(out.lastPathComponent + ".part.mp4")
@@ -127,14 +152,14 @@ enum LyricVideoMaker {
         try? FileManager.default.removeItem(at: picture)
         try? FileManager.default.removeItem(at: out)
         try FileManager.default.moveItem(at: part, to: out)
-        try? key(data, look: look).write(to: keyFile(out), atomically: true, encoding: .utf8)
+        try? key(data, spec: spec).write(to: keyFile(out), atomically: true, encoding: .utf8)
         tidy()
         return out
     }
 
-    static func ready(_ data: LyricVideoData, look: LyricVideoLook) -> URL? {
-        let out = file(data, look: look)
-        guard let k = try? String(contentsOf: keyFile(out), encoding: .utf8), k == key(data, look: look),
+    static func ready(_ data: LyricVideoData, spec: LyricSpec) -> URL? {
+        let out = file(data, spec: spec)
+        guard let k = try? String(contentsOf: keyFile(out), encoding: .utf8), k == key(data, spec: spec),
               let size = (try? FileManager.default.attributesOfItem(atPath: out.path))?[.size] as? Int,
               size > 0 else { return nil }
         return out
@@ -176,10 +201,10 @@ enum LyricVideoMaker {
         for s in newest(songs).dropFirst(3) { try? fm.removeItem(at: s) }
     }
 
-    private static func file(_ data: LyricVideoData, look: LyricVideoLook) -> URL {
+    private static func file(_ data: LyricVideoData, spec: LyricSpec) -> URL {
         let safe = String(data.title.filter { $0.isLetter || $0.isNumber || $0 == " " }
             .trimmingCharacters(in: .whitespaces).replacingOccurrences(of: " ", with: "-").prefix(40))
-        return dir.appendingPathComponent("Blazify-\(safe.isEmpty ? "song" : safe)-\(look.rawValue).mp4")
+        return dir.appendingPathComponent("Blazify-\(safe.isEmpty ? "song" : safe)-\(spec.id).mp4")
     }
 
     private static func keyFile(_ out: URL) -> URL {
@@ -187,8 +212,8 @@ enum LyricVideoMaker {
     }
 
     /// Everything that changes the picture or sound, hashed: the same key means the same video.
-    private static func key(_ data: LyricVideoData, look: LyricVideoLook) -> String {
-        var text = "3|\(look.rawValue)|\(outHeight)|\(data.videoId)|\(data.songStart)-\(data.songEnd)|\(data.title)|\(data.artist)|"
+    private static func key(_ data: LyricVideoData, spec: LyricSpec) -> String {
+        var text = "4|\(spec.id)|\(outHeight)|\(data.videoId)|\(data.songStart)-\(data.songEnd)|\(data.title)|\(data.artist)|"
         for line in data.lines { text += "\(line.text)@\(line.start);" }
         return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }

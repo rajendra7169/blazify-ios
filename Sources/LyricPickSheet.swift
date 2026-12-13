@@ -9,6 +9,9 @@ import UIKit
 struct LyricPickSheet: View {
     let track: Track
     let lines: [LyricLine]
+    /// Whether the lyrics really came with times: plain ones carry stand-in times past the
+    /// song's end, which made a short silent clip that kept looping.
+    let synced: Bool
     /// The song's length in seconds; 0 when unknown.
     let duration: Double
     /// Where the song is, so the line being sung starts picked.
@@ -18,7 +21,7 @@ struct LyricPickSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var picked: Set<Int> = []
 
-    private var canVideo: Bool { LyricClip.synced(lines) }
+    private var canVideo: Bool { synced && LyricClip.synced(lines) }
 
     var body: some View {
         NavigationStack {

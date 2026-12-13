@@ -40,9 +40,9 @@ struct LyricVideoRequest: Identifiable {
     let selected: [Int]
 }
 
-/// The looks a lyric video can take.
+/// The looks a lyric video can take; Your style is the person's photos and text animation.
 enum LyricVideoLook: String, CaseIterable, Identifiable {
-    case cover, poster, paper
+    case cover, poster, paper, custom
 
     var id: String { rawValue }
 
@@ -51,6 +51,7 @@ enum LyricVideoLook: String, CaseIterable, Identifiable {
         case .cover: return String(localized: "Cover")
         case .poster: return String(localized: "Poster")
         case .paper: return String(localized: "Paper")
+        case .custom: return String(localized: "Your style")
         }
     }
 }
@@ -93,6 +94,8 @@ struct LyricClip: Equatable {
         guard let first = picked.first, let last = picked.last else { return nil }
         var shown = (first...last).filter { usable(lines[$0]) }
         guard let firstShown = shown.first else { return nil }
+        // A line timed past the song's end is not a real time (plain lyrics get stand-ins).
+        if duration > 0, lines[firstShown].time >= duration { return nil }
         let start = max(lines[firstShown].time - lead, 0)
         var end = lineEnd(lines, shown.last!) + tail
         if end - start > maxLength {
@@ -457,11 +460,12 @@ protocol LyricScene: AnyObject {
 }
 
 enum LyricScenes {
-    static func make(_ look: LyricVideoLook, _ d: LyricVideoData) -> LyricScene {
-        switch look {
+    static func make(_ spec: LyricSpec, _ d: LyricVideoData) -> LyricScene {
+        switch spec.look {
         case .cover: return CoverLyricScene(d)
         case .poster: return PosterLyricScene(d)
         case .paper: return PaperLyricScene(d)
+        case .custom: return StyleLyricScene(d, photos: spec.photos.images, style: spec.style)
         }
     }
 
@@ -481,15 +485,15 @@ enum LyricScenes {
 
 /// When line `j` comes in and goes out. A line leaves before the next one comes in, so
 /// two lines never sit half-faded on top of each other.
-private func inAt(_ lines: [VideoLine], _ j: Int) -> Double {
+func lyricInAt(_ lines: [VideoLine], _ j: Int) -> Double {
     max(j == 0 ? 0.15 : 0, lines[j].start - 0.12)
 }
 
-private func outAt(_ lines: [VideoLine], _ j: Int, _ seconds: Double) -> Double {
-    j < lines.count - 1 ? lines[j + 1].start - 0.12 - outS : seconds - 0.3
+func lyricOutAt(_ lines: [VideoLine], _ j: Int, _ seconds: Double) -> Double {
+    j < lines.count - 1 ? lines[j + 1].start - 0.12 - lyricOutS : seconds - 0.3
 }
 
-private let outS = 0.2
+let lyricOutS = 0.2
 
 /// The Blazify flame and name, small, in a corner the looks leave free.
 final class LyricMark {
@@ -634,7 +638,7 @@ private final class CoverLyricScene: LyricScene {
             }
             let current = blocks.indices.last { j in j == 0 || t >= d.lines[j].start - 0.05 } ?? 0
             let anchor: CGFloat = 1000
-            let show = LV.an(t, inAt(d.lines, 0), 0.5) * (1 - LV.an(t, d.seconds - 0.35, 0.3, LV.Ease.accel))
+            let show = LV.an(t, lyricInAt(d.lines, 0), 0.5) * (1 - LV.an(t, d.seconds - 0.35, 0.3, LV.Ease.accel))
             c.saveGState()
             c.clip(to: CGRect(x: 0, y: by + 90, width: LV.W, height: LV.H - 150 - by - 90))
             for (j, b) in blocks.enumerated() {
@@ -686,11 +690,11 @@ private final class PosterLyricScene: LyricScene {
         LV.fill(c, CGRect(x: 0, y: 0, width: LV.W, height: LV.H), bg)
         // A darker band sweeps in behind the type once per line, a beat for the eye.
         for (j, box) in boxes.enumerated() {
-            let tin = inAt(d.lines, j)
-            let tout = outAt(d.lines, j, d.seconds)
+            let tin = lyricInAt(d.lines, j)
+            let tout = lyricOutAt(d.lines, j, d.seconds)
             if t < tin - 0.1 || t > tout + 0.4 { continue }
             let pin = LV.an(t, tin, 0.35, LV.Ease.expo)
-            let pout = LV.an(t, tout, outS, LV.Ease.accel)
+            let pout = LV.an(t, tout, lyricOutS, LV.Ease.accel)
             let top = 640 - box.height / 2 + 260
             LV.fill(c, CGRect(x: 0, y: top - 60, width: LV.W * CGFloat(pin), height: box.height + 120),
                     UIColor(white: 0, alpha: 0.16 * pin * (1 - pout)))
@@ -773,11 +777,11 @@ private final class PaperLyricScene: LyricScene {
         // One line at a time, in from below, out above.
         let base: CGFloat = 1280
         for (j, b) in blocks.enumerated() {
-            let tin = inAt(d.lines, j)
-            let tout = outAt(d.lines, j, d.seconds)
-            let alpha = LV.an(t, tin, 0.3) * (1 - LV.an(t, tout, outS, LV.Ease.accel))
+            let tin = lyricInAt(d.lines, j)
+            let tout = lyricOutAt(d.lines, j, d.seconds)
+            let alpha = LV.an(t, tin, 0.3) * (1 - LV.an(t, tout, lyricOutS, LV.Ease.accel))
             if alpha <= 0.004 { continue }
-            let dy = CGFloat((1 - LV.an(t, tin, 0.3)) * 36 - LV.an(t, tout, outS, LV.Ease.accel) * 36)
+            let dy = CGFloat((1 - LV.an(t, tin, 0.3)) * 36 - LV.an(t, tout, lyricOutS, LV.Ease.accel) * 36)
             b.draw(c, x: 90, y: base - b.height / 2 + dy, t: t, alpha: CGFloat(alpha),
                    mode: .marker, color: ink, marker: marker)
         }
