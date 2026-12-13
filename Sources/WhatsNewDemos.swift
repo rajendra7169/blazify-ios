@@ -45,6 +45,10 @@ enum WhatsNewDemos {
         case .lookAndFeel: DemoSpec(loop: 5.2, stillAt: 0.58, draw: lookAndFeel)
         case .videoArt: DemoSpec(loop: 5.2, stillAt: 0.60, draw: videoArt)
         case .cast: DemoSpec(loop: 4.8, stillAt: 0.47, draw: cast)
+        case .lyricVideo: DemoSpec(loop: 6.4, stillAt: 0.80, draw: lyricVideo)
+        case .wrapped: DemoSpec(loop: 6.8, stillAt: 0.82, draw: wrapped)
+        case .yearVideo: DemoSpec(loop: 7.0, stillAt: 0.88, draw: yearVideo)
+        case .report: DemoSpec(loop: 6.0, stillAt: 0.82, draw: report)
         case .tapIcon: DemoSpec(loop: 3.6, stillAt: 0.60) { ctx, t, c in tapIcon(&ctx, t, c, icon: icon) }
         }
     }

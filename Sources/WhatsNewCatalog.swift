@@ -15,6 +15,14 @@ enum WhatsNewDemo: String {
     case sleepTimer, download, recognition, searchOffline, spatialSound, queueSwipe, lyrics,
          equalizer, trending, keepsPlaying, accounts, playerDesigns, together, localMusic,
          lookAndFeel, videoArt, cast
+    /// Make video on the lyrics, the editor with its words lighting up, and Poster picked.
+    case lyricVideo
+    /// The Home Wrapped card, then the most played song with its disc and the minutes counting.
+    case wrapped
+    /// The year video picker, the wait screen, then the finished video with Share.
+    case yearVideo
+    /// Report a problem: one tap on what's wrong, what is sent, then Copy.
+    case report
     /// A finger taps the feature's own icon. Stands in until a feature has a demo of its own.
     case tapIcon
 }
@@ -67,15 +75,15 @@ enum WhatsNewCatalog {
             WhatsNewEntry(id: "lyric_video",
                           heading: "Lyrics as a *video*",
                           description: "Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them.",
-                          demo: .tapIcon, icon: "film"),
+                          demo: .lyricVideo, icon: "film"),
             WhatsNewEntry(id: "wrapped",
                           heading: "Your year, *Wrapped*",
                           description: "Your top songs play as one flowing mix and every page moves with the beat. Open it from the card on Home.",
-                          demo: .tapIcon, icon: "party.popper"),
+                          demo: .wrapped, icon: "party.popper"),
             WhatsNewEntry(id: "year_video",
                           heading: "Your year as a *video*",
                           description: "30 seconds of your top five with their real sound and lyrics. Share it from the greeting card.",
-                          demo: .tapIcon, icon: "play.rectangle.on.rectangle"),
+                          demo: .yearVideo, icon: "play.rectangle.on.rectangle"),
             WhatsNewEntry(id: "together_page",
                           heading: "A new *Blaze Together*",
                           description: "Host or join in one switch, paste a code or link, and see who is listening at a glance.",
@@ -87,7 +95,7 @@ enum WhatsNewCatalog {
             WhatsNewEntry(id: "report_problem",
                           heading: "Reports that *explain themselves*",
                           description: "One tap says what went wrong, and the report carries what is needed to fix it, nothing private.",
-                          demo: .tapIcon, icon: "ladybug", kind: .improved),
+                          demo: .report, icon: "ladybug", kind: .improved),
         ]),
         WhatsNewRelease(version: "0.6.0", entries: [
             WhatsNewEntry(id: "spatial_sound",
