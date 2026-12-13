@@ -644,3 +644,15 @@
 "Link from %@. Tap Import to bring it over." = "Link from %@. Tap Import to bring it over.";
 "This isn't a playlist or album link from one of these apps." = "This isn't a playlist or album link from one of these apps.";
 "%lld of %lld checked" = "%1$lld of %2$lld checked";
+
+/* Playlist import, the rest of the dialog */
+"Reading the playlist…" = "Reading the playlist…";
+"Found %lld of %lld songs." = "Found %1$lld of %2$lld songs.";
+"Not found: %@" = "Not found: %@";
+"Spotify only shares the first 100 songs of a playlist, so anything after that was not imported." = "Spotify only shares the first 100 songs of a playlist, so anything after that was not imported.";
+"Sign in to import a playlist — it is kept on your account." = "Sign in to import a playlist — it is kept on your account.";
+"Sign in to import a playlist." = "Sign in to import a playlist.";
+"Could not create the playlist." = "Could not create the playlist.";
+"That is not a Spotify playlist link." = "That is not a Spotify playlist link.";
+"Could not read that playlist." = "Could not read that playlist.";
+"Play" = "Play";

@@ -644,3 +644,15 @@
 "Link from %@. Tap Import to bring it over." = "%@ को लिंक। ल्याउन आयात गर्नुहोस् मा ट्याप गर्नुहोस्।";
 "This isn't a playlist or album link from one of these apps." = "यो यीमध्ये कुनै एपको प्लेलिस्ट वा एल्बमको लिंक होइन।";
 "%lld of %lld checked" = "%2$lld मध्ये %1$lld जाँचिए";
+
+/* Playlist import, the rest of the dialog */
+"Reading the playlist…" = "प्लेलिस्ट पढ्दै…";
+"Found %lld of %lld songs." = "%2$lld मध्ये %1$lld गीत भेटिए।";
+"Not found: %@" = "भेटिएन: %@";
+"Spotify only shares the first 100 songs of a playlist, so anything after that was not imported." = "Spotify ले प्लेलिस्टका पहिला १०० गीत मात्र दिन्छ, त्यसैले त्यसपछिका गीत आयात भएनन्।";
+"Sign in to import a playlist — it is kept on your account." = "प्लेलिस्ट आयात गर्न साइन इन गर्नुहोस् — त्यो तपाईंको खातामा राखिन्छ।";
+"Sign in to import a playlist." = "प्लेलिस्ट आयात गर्न साइन इन गर्नुहोस्।";
+"Could not create the playlist." = "प्लेलिस्ट बनाउन सकिएन।";
+"That is not a Spotify playlist link." = "यो Spotify प्लेलिस्टको लिंक होइन।";
+"Could not read that playlist." = "त्यो प्लेलिस्ट पढ्न सकिएन।";
+"Play" = "बजाउनुहोस्";
