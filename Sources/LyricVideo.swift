@@ -548,6 +548,9 @@ enum LyricScenes {
         format.opaque = true
         return UIGraphicsImageRenderer(size: CGSize(width: LV.W * k, height: h), format: format)
             .image { ctx in
+                // Wiped first: a fade between photos draws see-through.
+                ctx.cgContext.setFillColor(UIColor.black.cgColor)
+                ctx.cgContext.fill(CGRect(x: 0, y: 0, width: LV.W * k, height: h))
                 ctx.cgContext.scaleBy(x: k, y: k)
                 scene.draw(ctx.cgContext, t)
             }

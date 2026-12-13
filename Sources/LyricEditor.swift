@@ -8,10 +8,10 @@ import UIKit
 /// The lyric video editor's tools: Your style's own (animation, font, colour, effect, photos,
 /// shape) and the ones every look has (length, timing, words).
 
-/// The tools under the preview. The first six belong to Your style, and Photos has Animation and
-/// Photos of them; the rest are for every look.
+/// The tools in the bar at the foot, CapCut style: Looks first, then the six that belong to Your
+/// style (Photos has Animation and Photos of them), then the ones every look has, Sound last.
 enum LyricTool: String, CaseIterable, Identifiable {
-    case animation, font, colour, effect, photos, shape, length, timing, words
+    case look, animation, font, colour, effect, photos, shape, length, timing, words, sound
 
     var id: String { rawValue }
 
@@ -32,12 +32,14 @@ enum LyricTool: String, CaseIterable, Identifiable {
     var custom: Bool {
         switch self {
         case .animation, .font, .colour, .effect, .photos, .shape: return true
-        case .length, .timing, .words: return false
+        case .look, .length, .timing, .words, .sound: return false
         }
     }
 
     var icon: String {
         switch self {
+        case .look: return "square.grid.2x2"
+        case .sound: return "speaker.wave.2"
         case .animation: return "play.rectangle"
         case .font: return "textformat"
         case .colour: return "paintpalette"
@@ -52,6 +54,8 @@ enum LyricTool: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
+        case .look: return String(localized: "Looks")
+        case .sound: return String(localized: "Sound")
         case .animation: return String(localized: "Animation")
         case .font: return String(localized: "Font")
         case .colour: return String(localized: "Colour")
@@ -65,32 +69,52 @@ enum LyricTool: String, CaseIterable, Identifiable {
     }
 }
 
-/// The row of tools, each an icon over its name; the one open is filled.
+/// The bar at the foot: each tool an icon over its name, the one open lit. They share the width
+/// when they fit, and scroll sideways when they do not. Tapping the open one closes it.
 struct LyricToolBar: View {
     @Environment(\.palette) private var palette
     @ObservedObject var session: LyricVideoSession
 
+    private static let itemW: CGFloat = 58
+
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(LyricTool.of(session.look)) { t in
-                    let on = t == session.tool
-                    Button { session.tool = t } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: t.icon).font(.system(size: 20))
-                            Text(t.label)
-                                .font(.system(size: 12, weight: on ? .bold : .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(on ? palette.onAccent : palette.onSurfaceVariant)
-                        .frame(width: 72)
-                        .padding(.vertical, 8)
-                        .background(on ? palette.accent : Color.clear, in: RoundedRectangle(cornerRadius: 16))
-                    }
-                    .buttonStyle(.plain)
+        let tools = LyricTool.of(session.look)
+        GeometryReader { geo in
+            let fits = Self.itemW * CGFloat(tools.count) <= geo.size.width
+            // Too many to fit: half of one peeks out at the edge, so the bar plainly scrolls.
+            let w = fits ? geo.size.width / CGFloat(tools.count)
+                : geo.size.width / (floor(geo.size.width / Self.itemW) - 0.5)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(tools) { t in item(t, width: w) }
                 }
             }
+            .scrollDisabled(fits)
         }
+        .frame(height: 62)
+        .padding(.vertical, 6)
+        .background(palette.surfaceHigh)
+    }
+
+    private func item(_ t: LyricTool, width: CGFloat) -> some View {
+        let on = t == session.tool
+        return Button { session.tool = on ? nil : t } label: {
+            VStack(spacing: 3) {
+                Image(systemName: t.icon)
+                    .font(.system(size: 19))
+                    .foregroundStyle(on ? palette.onAccent : palette.onSurfaceVariant)
+                    .frame(width: 48, height: 30)
+                    .background(on ? palette.accent : Color.clear, in: Capsule())
+                Text(t.label)
+                    .font(.system(size: 11, weight: on ? .bold : .medium))
+                    .foregroundStyle(on ? palette.accent : palette.onSurfaceVariant)
+                    .lineLimit(1)
+            }
+            .frame(width: width)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -181,9 +205,9 @@ struct LyricToolPanel: View {
     @Environment(\.palette) private var palette
     @ObservedObject var session: LyricVideoSession
     let data: LyricVideoData
+    let tool: LyricTool
 
     private var text: TextLook { session.text }
-    private var tool: LyricTool { LyricTool.of(session.look).contains(session.tool) ? session.tool : .length }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -197,6 +221,8 @@ struct LyricToolPanel: View {
             case .length: lengths
             case .timing: timing
             case .words: LyricWordsPanel(session: session, data: data)
+            // Looks and Sound are laid out by the screen.
+            case .look, .sound: EmptyView()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -241,6 +267,10 @@ struct LyricToolPanel: View {
         let sample = String((data.lines.first?.text ?? "").prefix(18)).trimmingCharacters(in: .whitespaces)
         let shown = sample.isEmpty ? "Blazify" : sample
         return VStack(alignment: .leading, spacing: 10) {
+            LyricLabel(text: String(localized: "Size"))
+            LyricSizeRow(session: session)
+            LyricHint(text: String(localized: "Drag the words to move them. Pinch or use A− and A+ to resize."))
+            LyricLabel(text: String(localized: "Font"))
             LyricChips {
                 ForEach(LyricFont.allCases.filter(\.available)) { f in
                     LyricChoice(label: f == .auto ? String(localized: "Auto") : shown, selected: f == text.font,

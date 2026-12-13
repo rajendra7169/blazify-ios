@@ -618,3 +618,9 @@
 
 /* Lyrics as a video: Photos look */
 "Add up to %lld. Each one gets an equal share of the video, with just the words on top." = "%lld सम्म थप्नुहोस्। हरेक फोटोले भिडियोको बराबर भाग पाउँछ, माथि शब्द मात्र।";
+
+/* Lyrics as a video: CapCut layout */
+"Looks" = "लुक";
+"Sound" = "आवाज";
+"Size" = "साइज";
+"Close tool" = "टुल बन्द गर्नुहोस्";

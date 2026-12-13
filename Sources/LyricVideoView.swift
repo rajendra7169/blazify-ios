@@ -31,21 +31,8 @@ struct LyricVideoView: View {
     var body: some View {
         let palette = Palette(dark: dark)
         VStack(spacing: 0) {
+            // Close on the left, Make video on the right, where CapCut keeps Export.
             HStack(spacing: 0) {
-                Text("Lyrics as a video")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(palette.onSurface)
-                    .lineLimit(1)
-                Spacer()
-                if session.step == .pick, !session.history.isEmpty {
-                    Button { session.undo() } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(palette.onSurface)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel(Text("Undo"))
-                }
                 Button { session.close(); dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 18, weight: .semibold))
@@ -53,13 +40,31 @@ struct LyricVideoView: View {
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel(Text("Close"))
+                Text("Lyrics as a video")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(palette.onSurface)
+                    .lineLimit(1)
+                    .padding(.leading, 4)
+                Spacer(minLength: 8)
+                if session.step == .pick, session.data != nil {
+                    Button { session.make() } label: {
+                        Text("Make video")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 18)
+                            .frame(height: 40)
+                            .background(Blaze.gradient, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .padding(.top, 4)
+            .frame(height: 56)
+            .padding(.leading, 4)
+            .padding(.trailing, 12)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.easeInOut(duration: 0.25), value: session.step)
         }
-        .padding(.horizontal, 20)
         .background(palette.surface.ignoresSafeArea())
         .environment(\.palette, palette)
         .preferredColorScheme(dark ? .dark : .light)
@@ -73,6 +78,7 @@ struct LyricVideoView: View {
             ProgressView()
         case .noTiming:
             LyricVideoNote(text: String(localized: "These lyrics have no timing, so a video can't follow them. Try lyrics from another source in the lyrics menu."))
+                .padding(.horizontal, 20)
         case .failed:
             VStack(spacing: 20) {
                 LyricVideoNote(text: String(localized: "Couldn't make the video. Check your connection and try again."))
@@ -80,6 +86,7 @@ struct LyricVideoView: View {
                     if session.data != nil { session.step = .pick } else { dismiss() }
                 }
             }
+            .padding(.horizontal, 20)
         case .pick:
             if let data = session.data {
                 LyricVideoPick(session: session, data: data)
@@ -89,6 +96,7 @@ struct LyricVideoView: View {
         case .making(let id):
             if let r = session.renders[id] {
                 LyricVideoMaking(render: r, data: session.data)
+                    .padding(.horizontal, 20)
             } else {
                 ProgressView()
             }
@@ -96,79 +104,37 @@ struct LyricVideoView: View {
             LyricVideoDone(file: url, frameH: frameH, startAt: session.withSound ? nil : session.data?.songStart) {
                 session.step = .pick
             }
+            .padding(.horizontal, 20)
         }
     }
 }
 
-/// The editor: the looks, Your style's preview, the tools and the open tool's choices, the
-/// song switch, and Make video.
+/// The editor, CapCut style: the video big on top and always playing, the tools in a bar at the
+/// foot, and the one open in a panel just above the bar; tapping it again, or the tick, closes it.
 private struct LyricVideoPick: View {
     @Environment(\.palette) private var palette
     @ObservedObject var session: LyricVideoSession
     let data: LyricVideoData
     @State private var picked: [PhotosPickerItem] = []
+    /// How tall the open tool's choices are, so the panel is only as tall as it needs.
+    @State private var panelContentH: CGFloat = 0
 
     var body: some View {
-        let custom = session.look == .custom
-        let styled = custom || session.look == .photos
-        let spec = session.spec
         GeometryReader { geo in
-            VStack(alignment: .leading, spacing: 0) {
-                ScrollViewReader { proxy in
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(String(format: String(localized: "%@ · %lld s"), session.request.title,
-                                        Int(data.seconds.rounded())))
-                                .font(.system(size: 14))
-                                .foregroundStyle(palette.onSurfaceVariant)
-                                .lineLimit(1)
-                            // Four and a half cards across, so the last one peeking says the row scrolls.
-                            cards(width: min((geo.size.width - 32) / 4.5, 110))
-                                .padding(.top, 12)
-                            if styled {
-                                let size = fit(geo.size.width, min(geo.size.height * 0.58, 520), spec.frameH)
-                                VStack(spacing: 0) {
-                                    LyricLivePreview(data: data, spec: spec, still: session.previews[spec.id],
-                                                     beatsReady: session.beatsReady, place: spec.text.place,
-                                                     movable: custom) { p in
-                                        guard custom else { return }
-                                        var t = session.text
-                                        t.place = p
-                                        session.change(text: t)
-                                    }
-                                    .frame(width: size.width, height: size.height)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                                    if custom { LyricSizeRow(session: session) }
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 16)
-                                .id("preview")
-                            }
-                            LyricToolBar(session: session)
-                                .padding(.top, 16)
-                            LyricToolPanel(session: session, data: data)
-                                .padding(.top, 14)
-                            soundRow
-                                .padding(.top, 18)
-                                .padding(.bottom, 14)
-                        }
-                    }
-                    // Picking Your style or Photos scrolls its preview up into view, whole.
-                    .onChange(of: session.look) {
-                        guard session.look == .custom || session.look == .photos else { return }
-                        Task {
-                            try? await Task.sleep(nanoseconds: 80_000_000)
-                            withAnimation { proxy.scrollTo("preview", anchor: .top) }
-                        }
-                    }
+            let panelH = min(max(geo.size.height * 0.42, 210), 340)
+            VStack(spacing: 0) {
+                GeometryReader { stage in
+                    self.stage(stage.size.width, stage.size.height)
+                        .frame(width: stage.size.width, height: stage.size.height)
                 }
-                Text("For personal sharing. Songs and lyrics belong to their owners, and apps may mute or claim videos with music.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.onSurfaceVariant.opacity(0.7))
-                LyricVideoPill(title: String(localized: "Make video"), primary: true) { session.make() }
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+                if let t = session.tool {
+                    panel(t, width: geo.size.width, maxH: panelH)
+                }
+                LyricToolBar(session: session)
             }
+            .animation(.easeInOut(duration: 0.22), value: session.tool)
         }
         .photosPicker(isPresented: $session.pickPhotos, selection: $picked,
                       maxSelectionCount: PhotoSet.maxPhotos, matching: .images)
@@ -180,16 +146,99 @@ private struct LyricVideoPick: View {
         }
     }
 
+    /// The video playing, as big as `w` by `h` allows, with its length and Undo under it.
+    private func stage(_ w: CGFloat, _ h: CGFloat) -> some View {
+        let spec = session.spec
+        let custom = session.look == .custom
+        let size = fit(w, h - 44, spec.frameH)
+        return VStack(spacing: 0) {
+            LyricLivePreview(data: data, spec: spec, still: session.previews[spec.id],
+                             beatsReady: session.beatsReady, place: spec.text.place, movable: custom) { p in
+                guard custom else { return }
+                var t = session.text
+                t.place = p
+                session.change(text: t)
+            }
+            .frame(width: size.width, height: size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            HStack(spacing: 0) {
+                Text(String(format: String(localized: "%@ · %lld s"), session.request.title,
+                            Int(data.seconds.rounded())))
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.onSurfaceVariant)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Button { session.undo() } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(palette.onSurface.opacity(session.history.isEmpty ? 0.3 : 1))
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(session.history.isEmpty)
+                .accessibilityLabel(Text("Undo"))
+            }
+            .frame(width: max(size.width, 240), height: 44)
+        }
+    }
+
+    /// The open tool: its name and a tick to close it, then its choices. As tall as they need,
+    /// up to `maxH`, then they scroll.
+    private func panel(_ t: LyricTool, width: CGFloat, maxH: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(t.label)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(palette.onSurface)
+                Spacer()
+                Button { session.tool = nil } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(palette.accent)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(Text("Close tool"))
+            }
+            .frame(height: 44)
+            .padding(.leading, 20)
+            .padding(.trailing, 8)
+            ScrollView(showsIndicators: false) {
+                content(t, width: width, maxH: maxH)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(GeometryReader { g in
+                        Color.clear.preference(key: LyricPanelHeight.self, value: g.size.height)
+                    })
+            }
+            .frame(height: min(max(panelContentH, 1), max(maxH - 44, 60)))
+            .onPreferenceChange(LyricPanelHeight.self) { panelContentH = $0 }
+        }
+        .background(palette.scaffold)
+    }
+
+    @ViewBuilder
+    private func content(_ t: LyricTool, width: CGFloat, maxH: CGFloat) -> some View {
+        switch t {
+        case .look:
+            // Cards as tall as the panel allows, four and a half across at most.
+            cards(width: min(max(min((maxH - 44 - 64) * 9 / 16, (width - 40) / 4.5), 56), 110))
+        case .sound:
+            soundRow
+        default:
+            LyricToolPanel(session: session, data: data, tool: t)
+        }
+    }
+
     /// The biggest frame of this shape that fits `w` by `h`.
     private func fit(_ w: CGFloat, _ h: CGFloat, _ frameH: CGFloat) -> CGSize {
         let ratio = frameH / LV.W
-        let height = min(h, w * ratio)
+        let height = max(min(h, w * ratio), 1)
         return CGSize(width: height / ratio, height: height)
     }
 
     private func cards(width: CGFloat) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 ForEach(LyricVideoLook.allCases) { l in
                     let sp = session.specOf(l)
                     LyricLookCard(look: l, preview: session.previews[sp.id], selected: l == session.look,
@@ -203,25 +252,36 @@ private struct LyricVideoPick: View {
     }
 
     private var soundRow: some View {
-        Button { session.withSound.toggle() } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Song in the video")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(palette.onSurface)
-                    Text(session.withSound
-                         ? String(localized: "Ready for WhatsApp Status and anywhere else.")
-                         : String(localized: "Add the song yourself in TikTok or Instagram, so the video joins the song's page."))
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.onSurfaceVariant)
-                        .multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 14) {
+            Button { session.withSound.toggle() } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Song in the video")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(palette.onSurface)
+                        Text(session.withSound
+                             ? String(localized: "Ready for WhatsApp Status and anywhere else.")
+                             : String(localized: "Add the song yourself in TikTok or Instagram, so the video joins the song's page."))
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.onSurfaceVariant)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer()
+                    Toggle("", isOn: $session.withSound).labelsHidden().tint(palette.accent)
                 }
-                Spacer()
-                Toggle("", isOn: $session.withSound).labelsHidden().tint(palette.accent)
             }
+            .buttonStyle(.plain)
+            Text("For personal sharing. Songs and lyrics belong to their owners, and apps may mute or claim videos with music.")
+                .font(.system(size: 12))
+                .foregroundStyle(palette.onSurfaceVariant.opacity(0.75))
         }
-        .buttonStyle(.plain)
     }
+}
+
+/// The open tool's choices, measured.
+private struct LyricPanelHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// Text size by tap, for those who would rather not pinch, and Reset for size and place.
@@ -231,25 +291,18 @@ struct LyricSizeRow: View {
 
     var body: some View {
         let place = session.text.place
-        VStack(spacing: 4) {
-            HStack(spacing: 8) {
-                sizeButton("A−", String(localized: "Smaller words"), -0.1)
-                sizeButton("A+", String(localized: "Bigger words"), 0.1)
-                if place != TextPlace() {
-                    Button("Reset") {
-                        var t = session.text
-                        t.place = TextPlace()
-                        session.change(text: t)
-                    }
-                    .tint(palette.accent)
+        HStack(spacing: 8) {
+            sizeButton("A−", String(localized: "Smaller words"), -0.1)
+            sizeButton("A+", String(localized: "Bigger words"), 0.1)
+            if place != TextPlace() {
+                Button("Reset") {
+                    var t = session.text
+                    t.place = TextPlace()
+                    session.change(text: t)
                 }
+                .tint(palette.accent)
             }
-            Text("Drag the words to move them. Pinch or use A− and A+ to resize.")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.onSurfaceVariant)
-                .multilineTextAlignment(.center)
         }
-        .padding(.top, 8)
     }
 
     private func sizeButton(_ label: String, _ description: String, _ step: Double) -> some View {

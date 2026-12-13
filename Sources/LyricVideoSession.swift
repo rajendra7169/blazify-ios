@@ -40,7 +40,8 @@ final class LyricVideoSession: ObservableObject {
     @Published var step: Step = .loading
     @Published var data: LyricVideoData?
     @Published var look: LyricVideoLook = .cover { didSet { if look != oldValue { lookChanged() } } }
-    @Published var tool: LyricTool = .length
+    /// The tool open over the bar at the foot; none open gives the preview all the room.
+    @Published var tool: LyricTool? = .look
     @Published private(set) var text = TextLook()
     @Published private(set) var edits = ClipEdits()
     @Published private(set) var photos: PhotoSet = .none
@@ -120,8 +121,8 @@ final class LyricVideoSession: ObservableObject {
     }
 
     private func lookChanged() {
-        // A look's own tools only show for it; the others fall back to Length.
-        if !LyricTool.of(look).contains(tool) { tool = .length }
+        // A tool the new look does not have closes.
+        if let t = tool, !LyricTool.of(look).contains(t) { tool = nil }
         scheduleAhead()
     }
 

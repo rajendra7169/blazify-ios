@@ -618,3 +618,9 @@
 
 /* Lyrics as a video: Photos look */
 "Add up to %lld. Each one gets an equal share of the video, with just the words on top." = "Add up to %lld. Each one gets an equal share of the video, with just the words on top.";
+
+/* Lyrics as a video: CapCut layout */
+"Looks" = "Looks";
+"Sound" = "Sound";
+"Size" = "Size";
+"Close tool" = "Close tool";
