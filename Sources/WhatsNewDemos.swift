@@ -49,6 +49,7 @@ enum WhatsNewDemos {
         case .wrapped: DemoSpec(loop: 6.8, stillAt: 0.82, draw: wrapped)
         case .yearVideo: DemoSpec(loop: 7.0, stillAt: 0.88, draw: yearVideo)
         case .report: DemoSpec(loop: 6.0, stillAt: 0.82, draw: report)
+        case .playlistImport: DemoSpec(loop: 7.5, stillAt: 0.80, draw: playlistImport)
         case .tapIcon: DemoSpec(loop: 3.6, stillAt: 0.60) { ctx, t, c in tapIcon(&ctx, t, c, icon: icon) }
         }
     }

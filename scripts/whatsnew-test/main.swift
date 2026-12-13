@@ -65,11 +65,11 @@ check("a test build of the next version does not show that version's news", d.sh
 
 let many = [
     WhatsNewRelease(version: "2.0.0", entries: (1...4).map { entry("n\($0)") }),
-    WhatsNewRelease(version: "1.0.0", entries: [entry("n1")] + (5...9).map { entry("n\($0)") }),
+    WhatsNewRelease(version: "1.0.0", entries: [entry("n1")] + (5...12).map { entry("n\($0)") }),
 ]
 let ids = WhatsNewCatalog.newEntries(many).map(\.id)
 check("new cards keep their order, drop repeats and stop at the limit",
-      ids == Array(["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9"].prefix(WhatsNewCatalog.maxNew)), "\(ids)")
+      ids == (1...9).map { "n\($0)" }, "\(ids)")
 
 check("Settings shows the newest release not newer than the app",
       WhatsNewCatalog.latestUpTo("9.21.3", releases: catalog).map(\.version) == ["9.21.0"]

@@ -23,6 +23,8 @@ enum WhatsNewDemo: String {
     case yearVideo
     /// Report a problem: one tap on what's wrong, what is sent, then Copy.
     case report
+    /// Import playlist: a link goes in, its app is found, then the flame fills as the songs arrive.
+    case playlistImport
     /// A finger taps the feature's own icon. Stands in until a feature has a demo of its own.
     case tapIcon
 }
@@ -64,7 +66,7 @@ struct WhatsNewRelease {
 /// the iPhone version that brings them: Android 9.19.0 is 0.5.0 here and 9.20.0 is 0.6.0.
 enum WhatsNewCatalog {
     /// At most this many new-feature cards, however many versions were skipped.
-    static let maxNew = 6
+    static let maxNew = 9
 
     /// How many of `coreFeatures` the page shows before "See all features".
     static let highlightCount = 5
@@ -76,6 +78,10 @@ enum WhatsNewCatalog {
                           heading: "Lyrics as a *video*",
                           description: "Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them.",
                           demo: .lyricVideo, icon: "film"),
+            WhatsNewEntry(id: "playlist_import",
+                          heading: "Bring playlists from *any app*",
+                          description: "Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song.",
+                          demo: .playlistImport, icon: "text.badge.plus"),
             WhatsNewEntry(id: "wrapped",
                           heading: "Your year, *Wrapped*",
                           description: "Your top songs play as one flowing mix and every page moves with the beat. Open it from the card on Home.",

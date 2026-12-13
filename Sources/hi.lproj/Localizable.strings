@@ -786,3 +786,7 @@
 /* What's new in 0.7.0: lyrics as a video */
 "Lyrics as a *video*" = "बोल अब *वीडियो* में";
 "Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them." = "बोल से वीडियो बनाएँ: हिस्सा चुनें, फिर शब्दों को सजाएँ या उन्हें अपनी फ़ोटो पर रखें। खिसकाने या आकार बदलने के लिए शब्दों पर टैप करें।";
+
+/* What's new in 0.7.0: playlist import */
+"Bring playlists from *any app*" = "*किसी भी ऐप* से प्लेलिस्ट लाएँ";
+"Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song." = "Spotify, Apple Music, YouTube Music, JioSaavn, Deezer या Gaana का लिंक पेस्ट करें। Blazify ऐप पहचान लेता है और हर गाना ढूँढ लेता है।";

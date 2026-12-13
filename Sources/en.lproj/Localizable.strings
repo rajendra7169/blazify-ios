@@ -786,3 +786,7 @@
 /* What's new in 0.7.0: lyrics as a video */
 "Lyrics as a *video*" = "Lyrics as a *video*";
 "Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them." = "Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them.";
+
+/* What's new in 0.7.0: playlist import */
+"Bring playlists from *any app*" = "Bring playlists from *any app*";
+"Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song." = "Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana. Blazify knows the app and finds every song.";
