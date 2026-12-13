@@ -15,7 +15,7 @@ import UIKit
 /// the window glass, and the dial on top. Only the dial watches the position, so the needle
 /// moves without redrawing the cabinet. Paused and settled, nothing is drawn at all.
 /// The left knob is the power switch (a tap plays or pauses) and the right one the volume,
-/// and a short antenna stands on top.
+/// and a single antenna stands at the top right.
 /// The same radio, measures and colours as the Android app.
 
 /// Geometry, in fractions of the radio's width (heights too, so nothing stretches).
@@ -227,7 +227,7 @@ struct RadioDialView: View {
         GeometryReader { geo in
             let w = geo.size.width
             ZStack(alignment: .topLeading) {
-                // 0) Two short antennas standing on the cabinet: drawn once.
+                // 0) The antenna standing on the cabinet's top right: drawn once.
                 RadioAntennas()
                     .frame(width: w, height: w * Radio.antH)
                     .allowsHitTesting(false)
@@ -758,8 +758,8 @@ enum RadioArt {
 
 // MARK: Layer 0: the antennas
 
-/// Two short telescopic antennas in a V from a brass mount on top of the cabinet. The band is
-/// `Radio.antH` of the width tall and ends where the cabinet starts.
+/// One telescopic antenna standing at the top right of the cabinet, leaning a little outwards
+/// from a brass mount. The band is `Radio.antH` of the width tall and ends where the cabinet starts.
 private struct RadioAntennas: View {
     var body: some View {
         Canvas { ctx, size in RadioArt.drawAntennas(ctx, size: size) }
@@ -773,17 +773,15 @@ extension RadioArt {
     static func drawAntennas(_ ctx: GraphicsContext, size: CGSize) {
         let s = size.width
         let baseY = size.height
-        let mount = CGPoint(x: s * 0.5, y: baseY)
-        let length = size.height * 0.9
-        for lean in [-24.0, 24.0] {
-            let a = (lean - 90) * Double.pi / 180
-            let dx = CGFloat(cos(a)), dy = CGFloat(sin(a))
-            let joint = CGPoint(x: mount.x + dx * length * 0.52, y: mount.y + dy * length * 0.52)
-            let tip = CGPoint(x: mount.x + dx * length, y: mount.y + dy * length)
-            drawRod(ctx, s: s, mount: mount, joint: joint, tip: tip)
-        }
-        // The brass mount the two rods turn in, half sunk into the cabinet's top.
-        drawMount(ctx, s: s, center: mount, width: s * 0.09, height: s * 0.08, baseY: baseY)
+        let mount = CGPoint(x: s * 0.8, y: baseY)
+        let length = size.height * 0.94
+        let a = (18.0 - 90) * Double.pi / 180
+        let dx = CGFloat(cos(a)), dy = CGFloat(sin(a))
+        let joint = CGPoint(x: mount.x + dx * length * 0.5, y: mount.y + dy * length * 0.5)
+        let tip = CGPoint(x: mount.x + dx * length, y: mount.y + dy * length)
+        drawRod(ctx, s: s, mount: mount, joint: joint, tip: tip)
+        // The brass mount it turns in, half sunk into the cabinet's top.
+        drawMount(ctx, s: s, center: mount, width: s * 0.068, height: s * 0.064, baseY: baseY)
     }
 
     /// Shadow, then the thick lower section and the thin upper one, and a small ball at the tip.
