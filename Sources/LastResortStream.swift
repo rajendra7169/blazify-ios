@@ -20,9 +20,11 @@ import Foundation
 ///
 /// The same source and rules as the Android app.
 enum LastResortStream {
-    /// How long the test may take: connecting and reading, then in all.
-    static let testReadTimeout: TimeInterval = 4
-    static let testTotalTimeout: TimeInterval = 6
+    /// How long the test may take: reading, then in all. YouTube's first read
+    /// from the middle of this file often takes several seconds (then 30 ms
+    /// on a repeat): at four seconds the test failed seven times in thirteen.
+    static let testReadTimeout: TimeInterval = 12
+    static let testTotalTimeout: TimeInterval = 15
 
     /// The progressive file in a player answer, once it has passed its test.
     static func resolve(_ streaming: [String: Any], details: [String: Any]?,
