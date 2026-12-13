@@ -155,11 +155,38 @@ final class WrappedStore: ObservableObject {
     /// The year whose Wrapped was last closed, so last year's doesn't hide this year's.
     @Published private(set) var seenYear: Int
 
-    private var preparing = false
+    /// The count running now, so only one runs at a time: Home's refresh and Wrapped can both ask.
+    private var counting: Task<Void, Never>?
+    private var countingToken: UUID?
+    /// The newest play the last count saw, and the one a recount is already waiting on.
+    private var countedStamp: Date?
+    private var pendingStamp: Date?
+    private var settleJob: Task<Void, Never>?
 
     private init() {
         showCardPref = UserDefaults.standard.bool(forKey: "showWrappedCard")
         seenYear = UserDefaults.standard.integer(forKey: "wrappedSeenYear")
+        // The play history is kept in the app's settings, so every play shows up as a change there.
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
+                                               object: nil, queue: .main) { _ in
+            Task { @MainActor in WrappedStore.shared.playsMayHaveChanged() }
+        }
+    }
+
+    /// Songs played since the year was counted: count again a few seconds after the plays settle,
+    /// so the Home card follows without reopening the app.
+    private func playsMayHaveChanged() {
+        guard isDataReady else { return }
+        let newest = PlayHistory.events.last?.at
+        guard newest != countedStamp, newest != pendingStamp else { return }
+        pendingStamp = newest
+        settleJob?.cancel()
+        settleJob = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.pendingStamp = nil
+            await self.prepare(again: true)
+        }
     }
 
     /// Offered in December and January for the year Wrapped looks back on.
@@ -192,16 +219,37 @@ final class WrappedStore: ObservableObject {
 
     // MARK: Counting the year
 
-    func prepare() async {
-        if isDataReady || preparing { return }
-        preparing = true
-        defer { preparing = false }
+    /// Counts the year. Once counted it is kept, unless `again`: then it is counted afresh while
+    /// the old numbers stay on show, so Home's card follows the songs played since the app opened.
+    func prepare(again: Bool = false) async {
+        // One count at a time; a second caller waits for the first and then decides.
+        if let running = counting { await running.value }
+        if isDataReady && !again { return }
+        if let running = counting {
+            await running.value
+            if !again { return }
+        }
+        let token = UUID()
+        countingToken = token
+        let job = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.countYear()
+            if self.countingToken == token {
+                self.counting = nil
+                self.countingToken = nil
+            }
+        }
+        counting = job
+        await job.value
+    }
 
+    private func countYear() async {
+        countedStamp = PlayHistory.events.last?.at
         let year = WrappedYear.year()
-        let counted = Self.count(year: year)
+        var counted = Self.count(year: year)
+        counted.topArtists = await withPictures(counted.topArtists, songs: counted.topSongs)
         stats = counted
-        stats.topArtists = await withPictures(counted.topArtists, songs: counted.topSongs)
-        trackMap = Self.trackMap(stats)
+        trackMap = Self.trackMap(counted)
         isDataReady = true
     }
 
