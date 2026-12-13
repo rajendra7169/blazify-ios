@@ -188,7 +188,8 @@ struct DesignLivePreview: View {
     var body: some View {
         ZStack {
             if design != .fullArt {
-                LinearGradient(colors: [player.artColor, player.artColor.opacity(0.45), .black],
+                LinearGradient(colors: [player.artColor.keepingWhiteReadable,
+                                        player.artColor.keepingWhiteReadable.opacity(0.45), .black],
                                startPoint: .top, endPoint: .bottom)
             }
             switch design {

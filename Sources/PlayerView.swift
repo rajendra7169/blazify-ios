@@ -106,7 +106,8 @@ struct PlayerView: View {
 
             ZStack {
                 LinearGradient(
-                    colors: [player.artColor, player.artColor.opacity(0.45), .black],
+                    colors: [player.artColor.keepingWhiteReadable,
+                             player.artColor.keepingWhiteReadable.opacity(0.45), .black],
                     startPoint: .top, endPoint: .bottom,
                 )
                 .overlay(Color.black.opacity(0.2))
