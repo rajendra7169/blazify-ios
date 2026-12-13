@@ -16,18 +16,16 @@ struct WrappedPalette: Equatable {
     let card: Color
     let accent: Color
     let onAccent: Color
-    let vinyl: Color
 
     static let darkPalette = WrappedPalette(
         dark: true, background: .black, text: .white, soft: Color.white.opacity(0.62),
         faint: Color.white.opacity(0.08), card: Color(hex: 0x141414), accent: Color(hex: 0xFFA726),
-        onAccent: Color(hex: 0x1A0E00), vinyl: Color(hex: 0x242424))
+        onAccent: Color(hex: 0x1A0E00))
 
     static let lightPalette = WrappedPalette(
         dark: false, background: Color(hex: 0xFAFAFA), text: Color(hex: 0x121212),
         soft: Color(hex: 0x121212).opacity(0.62), faint: Color.black.opacity(0.06),
-        card: Color(hex: 0xEFEFEF), accent: Color(hex: 0xEF6C00), onAccent: .white,
-        vinyl: Color(hex: 0x161616))
+        card: Color(hex: 0xEFEFEF), accent: Color(hex: 0xEF6C00), onAccent: .white)
 
     static func of(dark: Bool) -> WrappedPalette { dark ? darkPalette : lightPalette }
 }
@@ -432,8 +430,8 @@ struct WrappedSoundRings: View {
     }
 }
 
-/// The hero picture of a "your top …" page. A song or an album slides a vinyl record out from
-/// behind its cover, spinning; an artist's photo gets sound rings.
+/// The hero picture of a "your top …" page. A song or an album slides a CD out from behind its
+/// cover, spinning; an artist's photo gets sound rings.
 struct WrappedHeroArt: View {
     let url: URL?
     let size: CGFloat
@@ -452,13 +450,17 @@ struct WrappedHeroArt: View {
                 .frame(width: size * 1.5, height: size * 1.5)
             } else {
                 let disc = size * 0.92
-                let slide = size * 0.36
+                let slide = size * 0.48
                 ZStack(alignment: .leading) {
-                    TimelineView(.animation) { context in
-                        let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.6) / 3.6
-                        WrappedVinyl(palette: palette)
-                            .frame(width: disc, height: disc)
-                            .rotationEffect(.degrees(turn * 360))
+                    // The silver face and its rainbow and light reflections stay still, as on a real
+                    // disc under a lamp; only the printing on the hub turns.
+                    ZStack {
+                        WrappedCompactDisc(palette: palette)
+                        TimelineView(.animation) { context in
+                            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.6) / 3.6
+                            WrappedDiscPrint()
+                                .rotationEffect(.degrees(turn * 360))
+                        }
                     }
                     .frame(width: disc, height: disc)
                     .offset(x: (size - disc) / 2 + slide * out)
@@ -478,8 +480,9 @@ struct WrappedHeroArt: View {
     }
 }
 
-/// A black record: grooves, a thin rim, an amber label with the flame, and the spindle hole.
-struct WrappedVinyl: View {
+/// A compact disc, data side up: a silver face with a soft rainbow sheen, fine track rings, the
+/// mirror band and clear plastic hub, a see-through centre hole and two fixed glints of light.
+struct WrappedCompactDisc: View {
     let palette: WrappedPalette
 
     var body: some View {
@@ -489,17 +492,75 @@ struct WrappedVinyl: View {
             func circle(_ radius: CGFloat) -> Path {
                 Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
             }
-            ctx.fill(circle(r), with: .color(palette.vinyl))
-            for i in 0..<9 {
-                ctx.stroke(circle(r * (0.40 + CGFloat(i) * 0.066)), with: .color(.white.opacity(0.075)), lineWidth: 1)
+            let silver = Color(hex: 0xD5D9DF)
+            // Turned half round so the sweep's seam sits under the cover.
+            let half = Angle.degrees(180)
+            // The rainbow a disc throws back, twice round and pale, over silver.
+            let rainbow = Gradient(colors: [
+                silver, Color(hex: 0xBFE4EE), Color(hex: 0xD8CCF2), Color(hex: 0xF1CFE0), Color(hex: 0xF3EBC8), silver,
+                Color(hex: 0xBFE4EE), Color(hex: 0xD8CCF2), Color(hex: 0xF1CFE0), Color(hex: 0xF3EBC8), silver,
+            ])
+            ctx.fill(circle(r), with: .conicGradient(rainbow, center: c, angle: half))
+            // Depth: a touch darker towards the rim.
+            ctx.fill(circle(r), with: .radialGradient(Gradient(colors: [.clear, .black.opacity(0.16)]),
+                                                      center: c, startRadius: 0, endRadius: r))
+            // Fine track rings across the data area.
+            var t = r * 0.40
+            var k = 0
+            while t < r * 0.96 {
+                ctx.stroke(circle(t), with: .color((k % 2 == 0 ? Color.white : Color.black).opacity(0.05)), lineWidth: 0.6)
+                t += r * 0.022
+                k += 1
             }
-            ctx.stroke(circle(r - 0.5), with: .color(.white.opacity(palette.dark ? 0.12 : 0)), lineWidth: 1)
-            ctx.fill(circle(r * 0.30), with: .color(palette.accent))
+            // Two glints of light opposite each other, the cross every disc shows.
+            let glints = Gradient(stops: [
+                .init(color: .white.opacity(0), location: 0),
+                .init(color: .white.opacity(0), location: 0.36),
+                .init(color: .white.opacity(0.6), location: 0.42),
+                .init(color: .white.opacity(0), location: 0.47),
+                .init(color: .white.opacity(0), location: 0.86),
+                .init(color: .white.opacity(0.45), location: 0.92),
+                .init(color: .white.opacity(0), location: 0.97),
+                .init(color: .white.opacity(0), location: 1),
+            ])
+            ctx.fill(circle(r), with: .conicGradient(glints, center: c, angle: half))
+            // Outer edge.
+            ctx.stroke(circle(r - 0.6), with: .color(Color(hex: 0x9AA1AB)), lineWidth: 1.2)
+            // Mirror band inside the data area, then the clear plastic hub.
+            ctx.fill(circle(r * 0.36), with: .color(Color(hex: 0xE9ECF0)))
+            ctx.stroke(circle(r * 0.36), with: .color(Color(hex: 0xB9C0C9)), lineWidth: 1)
+            ctx.fill(circle(r * 0.22), with: .color(palette.background.opacity(0.55)))
+            ctx.stroke(circle(r * 0.22), with: .color(.white.opacity(0.35)), lineWidth: 1.2)
+            ctx.stroke(circle(r * 0.16), with: .color(.white.opacity(0.18)), lineWidth: 1)
+            // The hole shows what is behind the disc.
+            ctx.fill(circle(r * 0.075), with: .color(palette.background))
+            ctx.stroke(circle(r * 0.075), with: .color(.black.opacity(0.18)), lineWidth: 1)
+            // In dark mode the bright disc is dimmed a little so it sits in the black page.
+            if palette.dark { ctx.fill(circle(r), with: .color(.black.opacity(0.14))) }
+        }
+    }
+}
+
+/// The printing on a disc's hub, the one part that is seen to turn: the flame and moulded marks
+/// round the hub, like a disc's matrix ring.
+struct WrappedDiscPrint: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let r = min(size.width, size.height) / 2
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let ink = Color(hex: 0x5E6672)
             var flame = ctx.resolve(Image(bundleImage: "blaze_logo_white").renderingMode(.template))
-            flame.shading = .color(palette.onAccent)
-            let g = r * 0.26
-            ctx.draw(flame, in: CGRect(x: c.x - g / 2, y: c.y - r * 0.22 - g / 2, width: g, height: g))
-            ctx.fill(circle(r * 0.045), with: .color(palette.vinyl))
+            flame.shading = .color(ink)
+            let g = r * 0.13
+            ctx.draw(flame, in: CGRect(x: c.x - g / 2, y: c.y - r * 0.255 - g / 2, width: g, height: g))
+            for i in 0..<14 where i % 7 != 0 {
+                let a = Double(i) / 14 * 2 * Double.pi + 0.6
+                let d = r * 0.27
+                let dot = i % 3 == 0 ? r * 0.014 : r * 0.009
+                let p = CGPoint(x: c.x + d * cos(a), y: c.y + d * sin(a))
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - dot, y: p.y - dot, width: dot * 2, height: dot * 2)),
+                         with: .color(ink.opacity(0.55)))
+            }
         }
     }
 }
