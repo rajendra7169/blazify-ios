@@ -47,7 +47,7 @@ struct PlayerDesignPicker: View {
         .preferredColorScheme(.dark)
         .onAppear {
             current = PlayerDesign(rawValue: activeID) ?? .classic
-            // The Video Art page is the last of six; by the time it is swiped
+            // The Video Art page is the last of seven; by the time it is swiped
             // to, its picture should be found and a little of it fetched. Left
             // to the page itself, the first look at it was a few seconds of
             // black while the lookup and the fetch ran from nothing.
