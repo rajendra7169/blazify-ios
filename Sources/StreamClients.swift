@@ -11,31 +11,25 @@ import SwiftUI
 /// a bot", and a dead source costs a round trip on each song that reaches it.
 /// A stored order that still names it simply drops it.
 ///
-/// Backups added the same day, as on Android: a second visionOS version
-/// (1.02), kept as a spare just before the last resort, since on a freshly
-/// installed app it was refused part of the time (one song in eight stopped
-/// after half a minute and songs fetched ahead were turned away) while the
-/// older version played every song cleanly; and, as the very last resort, a 360p file (IOS_PRODUCER) when every other source has
-/// failed. The last resort is not in the Settings order: it is always asked
-/// last, never remembered as the source that worked, never looked up ahead,
-/// never kept in the song cache in place of the full song and never
-/// downloaded (LastResortStream.swift).
+/// Only sources that played whole songs when tried alone are kept
+/// (2026-12-11, as on Android): visionOS, iOS, and as the very last resort a
+/// 360p file (IOS_PRODUCER) when every other source has failed. The newer
+/// visionOS version (1.02) is left out: on a freshly installed app it was
+/// refused part of the time (one song in eight stopped after half a minute
+/// and songs fetched ahead were turned away). The last resort is not in the
+/// Settings order: it is always asked last, never remembered as the source
+/// that worked, never looked up ahead, never kept in the song cache in place
+/// of the full song and never downloaded, and its file is tested before it
+/// plays (LastResortStream.swift).
 enum StreamClient: String, CaseIterable, Identifiable, Codable {
     case visionOS = "VISIONOS"
     case ios = "IOS"
-    case visionOS102 = "VISIONOS_1_02"
     case iosProducer = "IOS_PRODUCER"
 
     var id: String { rawValue }
 
-    /// What YouTube is told the client is called. Both visionOS versions are
-    /// "VISIONOS"; the raw value only tells them apart here.
-    var clientName: String {
-        switch self {
-        case .visionOS102: return "VISIONOS"
-        default: return rawValue
-        }
-    }
+    /// What YouTube is told the client is called.
+    var clientName: String { rawValue }
 
     /// The 360p progressive file asked for only when everything else failed.
     var isLastResort: Bool { self == .iosProducer }
@@ -46,7 +40,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
     var title: String {
         switch self {
         case .visionOS: return String(localized: "visionOS")
-        case .visionOS102: return String(localized: "visionOS 1.02")
         case .ios: return String(localized: "iOS")
         case .iosProducer: return String(localized: "iOS Producer")
         }
@@ -55,7 +48,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
     var blurb: String {
         switch self {
         case .visionOS: return String(localized: "Uncapped streams, no loudness data")
-        case .visionOS102: return String(localized: "A second visionOS version, in case the first is closed")
         case .ios: return String(localized: "Fallback when visionOS is refused")
         case .iosProducer: return String(localized: "Last resort: a 360p file with lower-quality sound")
         }
@@ -64,7 +56,7 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
     /// `X-Youtube-Client-Name`.
     var number: String {
         switch self {
-        case .visionOS, .visionOS102: return "101"
+        case .visionOS: return "101"
         case .ios: return "5"
         case .iosProducer: return "92"
         }
@@ -73,7 +65,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
     var version: String {
         switch self {
         case .visionOS: return "0.1"
-        case .visionOS102: return "1.02"
         case .ios: return "20.10.4"
         case .iosProducer: return "0.10"
         }
@@ -82,8 +73,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
     var userAgent: String {
         switch self {
         case .visionOS, .ios: return YouTube.visionUA
-        case .visionOS102:
-            return "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
         case .iosProducer:
             return "com.google.ios.youtubeproducer/0.10 (iPhone16,2; U; CPU iOS 18_6_2 like Mac OS X;)"
         }
@@ -96,11 +85,6 @@ enum StreamClient: String, CaseIterable, Identifiable, Codable {
             return ["clientName": clientName, "clientVersion": version,
                     "deviceMake": "Apple", "deviceModel": "RealityDevice14,1",
                     "osName": "visionOS", "osVersion": "1.3.21O771",
-                    "hl": ContentPrefs.locale.hl, "gl": ContentPrefs.locale.gl]
-        case .visionOS102:
-            return ["clientName": clientName, "clientVersion": version,
-                    "deviceMake": "Apple", "deviceModel": "RealityDevice17,1",
-                    "osName": "visionOS", "osVersion": "26.5.23O471",
                     "hl": ContentPrefs.locale.hl, "gl": ContentPrefs.locale.gl]
         case .iosProducer:
             return ["clientName": clientName, "clientVersion": version,

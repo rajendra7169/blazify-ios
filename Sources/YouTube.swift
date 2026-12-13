@@ -482,7 +482,7 @@ enum YouTube {
 
         // The last resort answers with a progressive file only.
         if client.isLastResort {
-            return LastResortStream.pick(streaming, details: details, videoId: videoId)
+            return await LastResortStream.resolve(streaming, details: details, videoId: videoId)
         }
 
         guard let formats = streaming["adaptiveFormats"] as? [[String: Any]] else { return nil }
