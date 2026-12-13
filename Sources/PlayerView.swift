@@ -372,7 +372,9 @@ struct PlayerView: View {
                         artURL: player.current?.artURL(size: 720),
                         onScrub: seekable ? { scrub = $0 } : nil,
                         onSeek: seekable ? { player.seek(to: $0); scrub = nil } : nil,
-                        onDoubleTap: { back in jump(back: back) }
+                        onDoubleTap: { back in jump(back: back) },
+                        // The left knob is the power switch, for everyone but a guest.
+                        onPlayPause: Radio.isGuest ? nil : { player.toggle() }
                     )
                     .frame(height: stageHeight)
                     .padding(.horizontal, 32)

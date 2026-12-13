@@ -536,7 +536,8 @@ private struct RadioPreview: View {
                 player: player,
                 seed: player.artColor,
                 artURL: player.current?.artURL(size: 300),
-                onSeek: player.duration > 0 ? { player.seek(to: $0) } : nil
+                onSeek: player.duration > 0 ? { player.seek(to: $0) } : nil,
+                volumeKnob: false
             )
             .padding(.horizontal, 4)
             Spacer()

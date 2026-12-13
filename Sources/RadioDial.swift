@@ -1,3 +1,5 @@
+import AVFoundation
+import MediaPlayer
 import SwiftUI
 import UIKit
 
@@ -12,6 +14,8 @@ import UIKit
 /// Drawn in four layers so a moving needle never redraws the rest: the cabinet, the cover,
 /// the window glass, and the dial on top. Only the dial watches the position, so the needle
 /// moves without redrawing the cabinet. Paused and settled, nothing is drawn at all.
+/// The left knob is the power switch (a tap plays or pauses) and the right one the volume,
+/// and a short antenna stands on top.
 /// The same radio, measures and colours as the Android app.
 
 /// Geometry, in fractions of the radio's width (heights too, so nothing stretches).
@@ -19,8 +23,14 @@ enum Radio {
     static let cabBottom: CGFloat = 0.885
     static let footBottom: CGFloat = 0.925
 
-    /// Width over height: the cabinet plus its feet.
-    static let aspect: CGFloat = 1 / footBottom
+    /// Width over height of the cabinet with its feet.
+    static let cabinetAspect: CGFloat = 1 / footBottom
+
+    /// Height of the band above the cabinet that holds the antennas, as a share of the width.
+    static let antH: CGFloat = 0.15
+
+    /// Width over height of the whole radio: antennas, cabinet and feet.
+    static let aspect: CGFloat = 1 / (antH + footBottom)
 
     static let cabCorner: CGFloat = 0.075
 
@@ -75,12 +85,16 @@ enum Radio {
         return Double(min(max((x / width - dialPad) / (1 - 2 * dialPad), 0), 1))
     }
 
+    /// A Blaze Together guest follows the host, so the dial and the power knob are not theirs.
+    @MainActor static var isGuest: Bool {
+        let together = ListenTogether.shared
+        return together.state == .inRoom && !together.isHost
+    }
+
     /// Whether the dial may move the song: not on a broadcast, which has no position, and
     /// not for a Blaze Together guest, who follows the host.
     @MainActor static func canSeek(_ player: Player) -> Bool {
-        let together = ListenTogether.shared
-        let guest = together.state == .inRoom && !together.isHost
-        return !player.isCurrentLive && !guest
+        !player.isCurrentLive && !isGuest
     }
 }
 
@@ -194,38 +208,33 @@ struct RadioDialView: View {
     var onSeek: ((Double) -> Void)? = nil
     /// A double tap on the radio away from the dial: true for the left half.
     var onDoubleTap: ((Bool) -> Void)? = nil
+    /// The left knob, the power switch: a tap plays or pauses. Nil leaves it a picture.
+    var onPlayPause: (() -> Void)? = nil
+    /// False in a small preview: its pointer still shows the volume, but it can't be turned.
+    var volumeKnob = true
 
     @Environment(\.colorScheme) private var scheme
     /// Where the finger holds the needle.
     @State private var drag: Double?
+    /// The phone's volume, the one the side buttons change. The right knob follows it.
+    @StateObject private var volume = RadioVolume()
+    /// While a finger turns the volume knob: the level it started from, and where it is now,
+    /// so the pointer follows the finger smoothly between the volume's steps.
+    @State private var volumeStart: Double?
+    @State private var volumeDrag: Double?
 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
             ZStack(alignment: .topLeading) {
-                // 1) Cabinet, grille, recesses, knob bodies, name plate: drawn once.
-                RadioCabinet(colors: RadioColors(seed: seed, dark: scheme == .dark))
-                    .equatable()
-
-                // 2) The cover in its window.
-                RemoteImage(url: artURL, size: w * Radio.winS) { Color.clear }
-                    .frame(width: w * Radio.winS, height: w * Radio.winS)
-                    .clipShape(RoundedRectangle(cornerRadius: w * Radio.winCorner))
-                    .offset(x: w * Radio.winL, y: w * Radio.winT)
+                // 0) Two short antennas standing on the cabinet: drawn once.
+                RadioAntennas()
+                    .frame(width: w, height: w * Radio.antH)
                     .allowsHitTesting(false)
 
-                // 3) The window's glass over the cover: also drawn once.
-                RadioWindowGlass()
-                    .allowsHitTesting(false)
-
-                // 4) The dial, needle, knob marks and lamp: the only layer that moves.
-                RadioDialLayer(player: player, drag: drag)
-                    .allowsHitTesting(false)
-
-                // Seeking: a touch strip over the dial, a little taller than the glass.
-                if onSeek != nil {
-                    seekStrip(w)
-                }
+                cabinet(w)
+                    .frame(width: w, height: w * Radio.footBottom, alignment: .topLeading)
+                    .offset(y: w * Radio.antH)
             }
             .frame(width: w, height: geo.size.height, alignment: .topLeading)
             .contentShape(Rectangle())
@@ -234,6 +243,108 @@ struct RadioDialView: View {
         .aspectRatio(Radio.aspect, contentMode: .fit)
         // A radio's dial reads left to right in every language.
         .environment(\.layoutDirection, .leftToRight)
+        .background {
+            // The system's own volume control, which is the only way an app may set the
+            // phone's volume. Kept out of sight; while it is on screen iOS shows no volume
+            // banner of its own, the knob turning is the sign instead.
+            if volumeKnob {
+                RadioVolumeHost(volume: volume)
+                    .frame(width: 1, height: 1)
+                    .opacity(0.01)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    /// The cabinet and everything in it, laid out from its own top left corner.
+    private func cabinet(_ w: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            // 1) Cabinet, grille, recesses, knob bodies, name plate: drawn once.
+            RadioCabinet(colors: RadioColors(seed: seed, dark: scheme == .dark))
+                .equatable()
+
+            // 2) The cover in its window.
+            RemoteImage(url: artURL, size: w * Radio.winS) { Color.clear }
+                .frame(width: w * Radio.winS, height: w * Radio.winS)
+                .clipShape(RoundedRectangle(cornerRadius: w * Radio.winCorner))
+                .offset(x: w * Radio.winL, y: w * Radio.winT)
+                .allowsHitTesting(false)
+
+            // 3) The window's glass over the cover: also drawn once.
+            RadioWindowGlass()
+                .allowsHitTesting(false)
+
+            // 4) The dial, needle, knob marks and lamp: the only layer that moves.
+            RadioDialLayer(player: player, drag: drag,
+                           volume: min(max(volumeDrag ?? volume.level, 0), 1))
+                .allowsHitTesting(false)
+
+            // The knobs. Each touch area is larger than the knob drawn, so it is easy to hit.
+            if onPlayPause != nil {
+                powerKnob(w)
+            }
+            if volumeKnob {
+                volumeKnobArea(w)
+            }
+
+            // Seeking: a touch strip over the dial, a little taller than the glass.
+            if onSeek != nil {
+                seekStrip(w)
+            }
+        }
+    }
+
+    private func knobTouch(_ w: CGFloat) -> CGFloat { max(48, w * Radio.knobR * 2.6) }
+
+    /// Left: the power switch. A tap plays or pauses; the knob turns to on or off.
+    private func powerKnob(_ w: CGFloat) -> some View {
+        let side = knobTouch(w)
+        return Color.clear
+            .frame(width: side, height: side)
+            .contentShape(Circle())
+            .onTapGesture {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                onPlayPause?()
+            }
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(Text("Play/Pause"))
+            .offset(x: w * Radio.knobLX - side / 2, y: w * Radio.knobY - side / 2)
+    }
+
+    /// Right: the volume. Turned by dragging up or to the right for louder.
+    private func volumeKnobArea(_ w: CGFloat) -> some View {
+        let side = knobTouch(w)
+        let fullTurn: CGFloat = 140
+        return Color.clear
+            .frame(width: side, height: side)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { g in
+                        let start = volumeStart ?? volume.level
+                        if volumeStart == nil { volumeStart = start }
+                        let next = min(max(start + Double((g.translation.width - g.translation.height) / fullTurn), 0), 1)
+                        volumeDrag = next
+                        if volume.set(next) { UISelectionFeedbackGenerator().selectionChanged() }
+                    }
+                    .onEnded { _ in
+                        volumeStart = nil
+                        volumeDrag = nil
+                    }
+            )
+            .accessibilityElement()
+            .accessibilityLabel(Text("Volume"))
+            .accessibilityValue(Text(verbatim: "\(Int((volume.level * 100).rounded()))%"))
+            .accessibilityAdjustableAction { direction in
+                let step = 1.0 / RadioVolume.steps
+                switch direction {
+                case .increment: _ = volume.set(min(volume.level + step, 1))
+                case .decrement: _ = volume.set(max(volume.level - step, 0))
+                @unknown default: break
+                }
+            }
+            .offset(x: w * Radio.knobRX - side / 2, y: w * Radio.knobY - side / 2)
     }
 
     private func seekStrip(_ w: CGFloat) -> some View {
@@ -292,10 +403,12 @@ private struct RadioDialLayer: View {
     @ObservedObject var player: Player
     @ObservedObject private var clock: PlaybackClock
     let drag: Double?
+    let volume: Double
 
-    init(player: Player, drag: Double?) {
+    init(player: Player, drag: Double?, volume: Double) {
         self.player = player
         self.drag = drag
+        self.volume = volume
         _clock = ObservedObject(wrappedValue: player.clock)
     }
 
@@ -307,7 +420,7 @@ private struct RadioDialLayer: View {
 
     var body: some View {
         // The backlight: on while playing, fading over 300 ms on pause.
-        RadioDialFace(needle: drag ?? played, glow: player.isPlaying ? 1 : 0)
+        RadioDialFace(needle: drag ?? played, glow: player.isPlaying ? 1 : 0, volume: volume)
             .animation(.easeInOut(duration: 0.3), value: player.isPlaying)
     }
 }
@@ -316,6 +429,7 @@ private struct RadioDialLayer: View {
 private struct RadioDialFace: View, Animatable {
     var needle: Double
     var glow: Double
+    var volume: Double
 
     var animatableData: Double {
         get { glow }
@@ -324,7 +438,7 @@ private struct RadioDialFace: View, Animatable {
 
     var body: some View {
         Canvas { ctx, size in
-            RadioArt.drawDial(ctx, s: size.width, f: CGFloat(min(max(needle, 0), 1)), g: glow)
+            RadioArt.drawDial(ctx, s: size.width, f: CGFloat(min(max(needle, 0), 1)), g: glow, volume: volume)
         }
     }
 }
@@ -526,8 +640,9 @@ enum RadioArt {
 
     // MARK: Layer 4: the dial
 
-    /// The dial at song fraction `f` with the backlight at `g` (0 off, 1 lit).
-    static func drawDial(_ ctx: GraphicsContext, s: CGFloat, f: CGFloat, g: Double) {
+    /// The dial at song fraction `f` with the backlight at `g` (0 off, 1 lit), and the
+    /// volume knob at `volume`.
+    static func drawDial(_ ctx: GraphicsContext, s: CGFloat, f: CGFloat, g: Double, volume: Double) {
         let rect = CGRect(x: s * Radio.dialL, y: s * Radio.dialT,
                           width: s * (Radio.dialR - Radio.dialL), height: s * (Radio.dialB - Radio.dialT))
         let scaleLeft = rect.minX + rect.width * Radio.dialPad
@@ -612,9 +727,11 @@ enum RadioArt {
         ]), startPoint: CGPoint(x: 0, y: rect.minY), endPoint: CGPoint(x: 0, y: rect.maxY)))
         ctx.stroke(glass, with: .color(.black.opacity(0.4)), lineWidth: s * 0.004)
 
-        // Knob pointers turn a little with the song: volume a quarter turn, tuning most of one.
-        knobPointer(ctx, CGPoint(x: s * Radio.knobLX, y: s * Radio.knobY), s * Radio.knobR, -135 + 90 * Double(f), s)
-        knobPointer(ctx, CGPoint(x: s * Radio.knobRX, y: s * Radio.knobY), s * Radio.knobR, -150 + 300 * Double(f), s)
+        // Left knob, the power switch: turned to the left when off, to the right when on, moving
+        // with the backlight as the music stops and starts. Right knob, the volume: from far left
+        // at silence round to far right at full.
+        knobPointer(ctx, CGPoint(x: s * Radio.knobLX, y: s * Radio.knobY), s * Radio.knobR, -60 + 120 * g, s)
+        knobPointer(ctx, CGPoint(x: s * Radio.knobRX, y: s * Radio.knobY), s * Radio.knobR, -135 + 270 * volume, s)
 
         // Pilot lamp in the name plate.
         let lamp = CGPoint(x: s * (Radio.plateL + 0.045), y: s * (Radio.plateT + Radio.plateB) / 2)
@@ -636,6 +753,123 @@ enum RadioArt {
                         CGPoint(x: center.x + dx * r * 0.78, y: center.y + dy * r * 0.78)),
                    with: .color(Radio.ink.opacity(0.75)),
                    style: StrokeStyle(lineWidth: s * 0.008, lineCap: .round))
+    }
+}
+
+// MARK: Layer 0: the antennas
+
+/// Two short telescopic antennas in a V from a brass mount on top of the cabinet. The band is
+/// `Radio.antH` of the width tall and ends where the cabinet starts.
+private struct RadioAntennas: View {
+    var body: some View {
+        Canvas { ctx, size in RadioArt.drawAntennas(ctx, size: size) }
+    }
+}
+
+extension RadioArt {
+    static let chrome = Color(hex: 0xD9DDE2)
+    static let chromeShade = Color(hex: 0x8C939B)
+
+    static func drawAntennas(_ ctx: GraphicsContext, size: CGSize) {
+        let s = size.width
+        let baseY = size.height
+        let mount = CGPoint(x: s * 0.5, y: baseY)
+        let length = size.height * 0.9
+        for lean in [-24.0, 24.0] {
+            let a = (lean - 90) * Double.pi / 180
+            let dx = CGFloat(cos(a)), dy = CGFloat(sin(a))
+            let joint = CGPoint(x: mount.x + dx * length * 0.52, y: mount.y + dy * length * 0.52)
+            let tip = CGPoint(x: mount.x + dx * length, y: mount.y + dy * length)
+            drawRod(ctx, s: s, mount: mount, joint: joint, tip: tip)
+        }
+        // The brass mount the two rods turn in, half sunk into the cabinet's top.
+        drawMount(ctx, s: s, center: mount, width: s * 0.09, height: s * 0.08, baseY: baseY)
+    }
+
+    /// Shadow, then the thick lower section and the thin upper one, and a small ball at the tip.
+    static func drawRod(_ ctx: GraphicsContext, s: CGFloat, mount: CGPoint, joint: CGPoint, tip: CGPoint) {
+        func seg(_ a: CGPoint, _ b: CGPoint) -> Path {
+            var p = Path()
+            p.move(to: a)
+            p.addLine(to: b)
+            return p
+        }
+        func round(_ w: CGFloat) -> StrokeStyle { StrokeStyle(lineWidth: w, lineCap: .round) }
+        ctx.stroke(seg(CGPoint(x: mount.x + s * 0.006, y: mount.y), CGPoint(x: tip.x + s * 0.006, y: tip.y)),
+                   with: .color(.black.opacity(0.18)), style: round(s * 0.012))
+        ctx.stroke(seg(mount, joint), with: .color(chromeShade), style: round(s * 0.014))
+        ctx.stroke(seg(mount, joint), with: .color(chrome), style: round(s * 0.007))
+        ctx.stroke(seg(joint, tip), with: .color(chromeShade), style: round(s * 0.009))
+        ctx.stroke(seg(joint, tip), with: .color(chrome), style: round(s * 0.0045))
+        let r1 = s * 0.013, r2 = s * 0.008
+        ctx.fill(Path(ellipseIn: CGRect(x: tip.x - r1, y: tip.y - r1, width: r1 * 2, height: r1 * 2)),
+                 with: .color(chromeShade))
+        let c2 = CGPoint(x: tip.x - s * 0.003, y: tip.y - s * 0.003)
+        ctx.fill(Path(ellipseIn: CGRect(x: c2.x - r2, y: c2.y - r2, width: r2 * 2, height: r2 * 2)),
+                 with: .color(chrome))
+    }
+
+    /// The upper half of an oval `width` by `height` centred on the cabinet's top edge.
+    static func drawMount(_ ctx: GraphicsContext, s: CGFloat, center: CGPoint,
+                          width: CGFloat, height: CGFloat, baseY: CGFloat) {
+        var layer = ctx
+        layer.clip(to: Path(CGRect(x: 0, y: 0, width: s, height: baseY)))
+        layer.fill(Path(ellipseIn: CGRect(x: center.x - width / 2, y: baseY - height / 2,
+                                          width: width, height: height)),
+                   with: .linearGradient(Gradient(colors: [Radio.brassLight, Radio.brassDark]),
+                                         startPoint: CGPoint(x: 0, y: baseY - height / 2),
+                                         endPoint: CGPoint(x: 0, y: baseY)))
+    }
+}
+
+// MARK: The phone's volume, for the volume knob
+
+/// The phone's media volume, kept up to date while on screen, including changes from the
+/// side buttons. iOS moves its volume in sixteen steps.
+@MainActor
+final class RadioVolume: ObservableObject {
+    static let steps = 16.0
+
+    @Published private(set) var level = Double(AVAudioSession.sharedInstance().outputVolume)
+
+    /// The system volume control the knob turns; set by `RadioVolumeHost`.
+    weak var control: MPVolumeView?
+    private var observation: NSKeyValueObservation?
+
+    init() {
+        observation = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new]) { [weak self] session, _ in
+            let value = Double(session.outputVolume)
+            Task { @MainActor in self?.level = value }
+        }
+    }
+
+    /// Sets the volume to the step nearest `fraction`; true when that changed the step.
+    @discardableResult
+    func set(_ fraction: Double) -> Bool {
+        let target = (min(max(fraction, 0), 1) * Self.steps).rounded() / Self.steps
+        let changed = abs(target - level) > 0.001
+        guard changed,
+              let slider = control?.subviews.compactMap({ $0 as? UISlider }).first else { return false }
+        slider.setValue(Float(target), animated: false)
+        slider.sendActions(for: .valueChanged)
+        level = target
+        return true
+    }
+}
+
+/// Puts the system volume control on screen, out of sight, for `RadioVolume` to turn.
+private struct RadioVolumeHost: UIViewRepresentable {
+    let volume: RadioVolume
+
+    func makeUIView(context: Context) -> MPVolumeView {
+        let view = MPVolumeView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        view.isUserInteractionEnabled = false
+        volume.control = view
+        return view
+    }
+
+    func updateUIView(_ view: MPVolumeView, context: Context) {
+        volume.control = view
     }
 }
 
