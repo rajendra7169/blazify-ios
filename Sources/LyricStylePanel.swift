@@ -136,9 +136,14 @@ struct LyricLivePreview: View {
                 refreshArea()
                 return
             }
-            guard let first = data.lines.first else { return }
+            // From the first line that stays a while, as the stills (one already being sung when a
+            // chosen part starts is gone in a moment).
+            let lead = lyricLeadLine(data.lines, data.seconds)
+            guard lead >= 0 else { return }
+            let first = data.lines[lead]
             let from = max(first.start - 0.4, 0)
-            let next = data.lines.count > 2 ? data.lines[2].end : (data.lines.count > 1 ? data.lines[1].end : first.end)
+            let next = data.lines.indices.contains(lead + 2) ? data.lines[lead + 2].end
+                : (data.lines.indices.contains(lead + 1) ? data.lines[lead + 1].end : first.end)
             let to = min(data.seconds, next + 0.4, from + 9)
             guard to - from >= 0.5 else { return }
             let t0 = Date()

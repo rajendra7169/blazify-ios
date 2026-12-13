@@ -137,7 +137,7 @@ struct LyricClip: Equatable {
         let shown = lines.indices.filter { i in
             let line = lines[i]
             return usable(line) && (duration <= 0 || line.time < duration) && line.time < end - 1
-                && min(lineEnd(lines, i), line.time + sungMax) > start + 0.5
+                && min(lineEnd(lines, i), line.time + sungMax) > start + 1
         }
         guard !shown.isEmpty else { return nil }
         return LyricClip(start: start, end: end, lines: shown)
@@ -251,9 +251,14 @@ final class LyricVideoData {
     }
 
     /// A moment partway through the first line, where every look has something to show.
+    /// Partway through the first line that stays a while, and never before it (and the song's
+    /// name and the mark) have fully come in.
     var stillTime: Double {
-        guard let first = lines.first else { return seconds / 2 }
-        return min(max(first.start + (first.end - first.start) * 0.6, 0), seconds)
+        let j = lyricLeadLine(lines, seconds)
+        guard j >= 0 else { return seconds / 2 }
+        let first = lines[j]
+        let t = max(first.start + (first.end - first.start) * 0.6, lyricInAt(lines, j) + 0.5)
+        return min(max(t, 0), seconds)
     }
 }
 
@@ -568,6 +573,17 @@ func lyricOutAt(_ lines: [VideoLine], _ j: Int, _ seconds: Double) -> Double {
 }
 
 let lyricOutS = 0.2
+
+/// The line stills and the live preview are taken from: the first one that stays on screen a
+/// while, or -1 when there are none. A part chosen on the song can begin with a line already
+/// being sung; that line started before the video (its start is below 0) and is gone in a
+/// moment, and a still taken from it fell on the first frame, before the words, the song's name
+/// and Blazify's mark have come in.
+func lyricLeadLine(_ lines: [VideoLine], _ seconds: Double) -> Int {
+    guard !lines.isEmpty else { return -1 }
+    func shown(_ j: Int) -> Double { lyricOutAt(lines, j, seconds) - lyricInAt(lines, j) }
+    return lines.indices.first { shown($0) >= 0.8 } ?? lines.indices.max { shown($0) < shown($1) } ?? 0
+}
 
 /// The Blazify flame and name, small, in a corner the looks leave free.
 final class LyricMark {
