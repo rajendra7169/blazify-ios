@@ -612,6 +612,6 @@
 "%@ 1 second later" = "%@ 1 सेकंड बाद";
 "Listen" = "सुनें";
 "No words in this part. Move it over the lyrics." = "इस हिस्से में कोई शब्द नहीं। इसे बोलों पर ले जाएँ।";
-"Drag the ends, or the middle to move the whole part. Up to 60 s." = "सिरे खींचें, या पूरा हिस्सा खिसकाने के लिए बीच का भाग। 60 सेकंड तक।";
+"Drag an end to change it, or the middle to move it. Up to 60 s." = "बदलने के लिए कोई सिरा खींचें, या खिसकाने के लिए बीच का भाग। 60 सेकंड तक।";
 "1 line" = "1 पंक्ति";
 "%lld lines" = "%lld पंक्तियाँ";

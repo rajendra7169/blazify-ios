@@ -73,6 +73,8 @@ struct LyricClip: Equatable {
     static let tail = 0.7
     static let minLength = 6.0
     static let maxLength = 30.0
+    /// A line counts as still being sung this long at most: past it is music before the next.
+    static let sungMax = 8.0
 
     static func usable(_ line: LyricLine) -> Bool {
         line.text.contains { $0.isLetter || $0.isNumber }
@@ -134,7 +136,7 @@ struct LyricClip: Equatable {
         let shown = lines.indices.filter { i in
             let line = lines[i]
             return usable(line) && (duration <= 0 || line.time < duration) && line.time < end - 1
-                && lineEnd(lines, i) > start + 0.5
+                && min(lineEnd(lines, i), line.time + sungMax) > start + 0.5
         }
         guard !shown.isEmpty else { return nil }
         return LyricClip(start: start, end: end, lines: shown)

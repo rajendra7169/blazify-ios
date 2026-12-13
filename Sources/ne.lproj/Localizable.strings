@@ -612,6 +612,6 @@
 "%@ 1 second later" = "%@ १ सेकेन्ड पछि";
 "Listen" = "सुन्नुहोस्";
 "No words in this part. Move it over the lyrics." = "यो भागमा कुनै शब्द छैन। यसलाई गीतका शब्दमाथि सार्नुहोस्।";
-"Drag the ends, or the middle to move the whole part. Up to 60 s." = "छेउ तान्नुहोस्, वा पूरै भाग सार्न बीचको भाग। ६० सेकेन्डसम्म।";
+"Drag an end to change it, or the middle to move it. Up to 60 s." = "बदल्न छेउ तान्नुहोस्, वा सार्न बीचको भाग। ६० सेकेन्डसम्म।";
 "1 line" = "१ लाइन";
 "%lld lines" = "%lld लाइन";

@@ -70,12 +70,13 @@ struct LyricRangePanel: View {
                 .buttonStyle(.plain)
             }
             LyricRangeBar(song: songLength, ticks: ticks, from: from, to: to, head: listener.head,
-                          onStart: setStart, onEnd: setEnd, onSlide: slide, onDone: done)
+                          onStart: setStart, onEnd: setEnd, onSlide: slide, onJump: { s in slide(s - from) },
+                          onDone: done)
             HStack(spacing: 12) {
                 nudge(String(localized: "Start")) { d in setStart(from + d); commit(from, to) }
                 nudge(String(localized: "End")) { d in setEnd(to + d); commit(from, to) }
             }
-            LyricHint(text: String(localized: "Drag the ends, or the middle to move the whole part. Up to 60 s."))
+            LyricHint(text: String(localized: "Drag an end to change it, or the middle to move it. Up to 60 s."))
         }
         .onAppear { from = kept.from; to = kept.to }
         .onChange(of: "\(kept.from)-\(kept.to)") { from = kept.from; to = kept.to }
@@ -150,8 +151,9 @@ struct LyricRangePanel: View {
 
     private func done(_ grab: LyricRangeGrab) {
         switch grab {
-        case .start: commit(min(snapStart(from), to - ClipEdits.rangeMin), to)
-        case .end: commit(from, max(snapEnd(to), from + ClipEdits.rangeMin))
+        // Kept 5–60 s after sticking to a line.
+        case .start: commit(min(max(snapStart(from), to - ClipEdits.rangeMax), to - ClipEdits.rangeMin), to)
+        case .end: commit(from, min(max(snapEnd(to), from + ClipEdits.rangeMin), min(songLength, from + ClipEdits.rangeMax)))
         case .both: commit(from, to)
         }
     }
@@ -170,6 +172,7 @@ struct LyricRangeBar: View {
     let onStart: (Double) -> Void
     let onEnd: (Double) -> Void
     let onSlide: (Double) -> Void
+    let onJump: (Double) -> Void
     let onDone: (LyricRangeGrab) -> Void
 
     @State private var grab: LyricRangeGrab?
@@ -192,7 +195,7 @@ struct LyricRangeBar: View {
                                                   height: trackH), cornerRadius: trackH / 2),
                          with: .color(palette.accent))
                 // A tick where each line starts: the lines in the part stand out.
-                let tickBottom = trackY - trackH / 2 - 6
+                let tickBottom = trackY - 18
                 for t in ticks {
                     let on = t >= from && t < to
                     var p = Path()
@@ -206,11 +209,13 @@ struct LyricRangeBar: View {
                     p.addLine(to: CGPoint(x: x(head), y: trackY + 12))
                     ctx.stroke(p, with: .color(palette.onSurface), lineWidth: 3)
                 }
+                // Slim upright handles, so the two ends of a short part never cover each other.
+                let hw: CGFloat = 6, hh: CGFloat = 28
                 for s in [from, to] {
-                    ctx.fill(Path(ellipseIn: CGRect(x: x(s) - 12, y: trackY - 12, width: 24, height: 24)),
-                             with: .color(palette.onAccent))
-                    ctx.fill(Path(ellipseIn: CGRect(x: x(s) - 9, y: trackY - 9, width: 18, height: 18)),
-                             with: .color(palette.accent))
+                    ctx.fill(Path(roundedRect: CGRect(x: x(s) - hw / 2 - 2, y: trackY - hh / 2 - 2, width: hw + 4, height: hh + 4),
+                                  cornerRadius: hw), with: .color(palette.onAccent))
+                    ctx.fill(Path(roundedRect: CGRect(x: x(s) - hw / 2, y: trackY - hh / 2, width: hw, height: hh),
+                                  cornerRadius: hw / 2), with: .color(palette.accent))
                 }
             }
             .contentShape(Rectangle())
@@ -233,19 +238,22 @@ struct LyricRangeBar: View {
         inset + (width - 2 * inset) * CGFloat(s / song)
     }
 
+    /// The nearer end when the finger lands on one; otherwise the whole part.
+    private func grabAt(_ p: CGFloat, _ width: CGFloat) -> LyricRangeGrab {
+        let df = abs(p - xAt(from, width))
+        let dt = abs(p - xAt(to, width))
+        if df <= reach, df < dt { return .start }
+        if dt <= reach { return .end }
+        if df <= reach { return .start }
+        return .both
+    }
+
     private func changed(_ g: DragGesture.Value, width: CGFloat) {
-        // A tap waits for the finger to lift; only a real drag moves the ends as it goes.
+        // A tap waits for the finger to lift; only a real drag moves the part as it goes.
         guard abs(g.translation.width) > 4 || grab != nil else { return }
         if grab == nil {
-            let p = g.startLocation.x
-            let df = abs(p - xAt(from, width))
-            let dt = abs(p - xAt(to, width))
-            if df <= reach, df <= dt { grab = .start }
-            else if dt <= reach { grab = .end }
-            else if p > xAt(from, width), p < xAt(to, width) { grab = .both }
-            else if df < dt { grab = .start }
-            else { grab = .end }
-            last = at(p, width)
+            grab = grabAt(g.startLocation.x, width)
+            last = at(g.startLocation.x, width)
         }
         let s = at(g.location.x, width)
         switch grab {
@@ -263,15 +271,10 @@ struct LyricRangeBar: View {
             onDone(g0)
             return
         }
-        // A tap brings the nearer end there.
-        let s = at(g.location.x, width)
-        if abs(s - from) <= abs(s - to) {
-            onStart(s)
-            onDone(.start)
-        } else {
-            onEnd(s)
-            onDone(.end)
-        }
+        // No drag: a tap moves the part to start there (an end tapped stays put).
+        guard grabAt(g.startLocation.x, width) == .both else { return }
+        onJump(at(g.startLocation.x, width))
+        onDone(.both)
     }
 }
 

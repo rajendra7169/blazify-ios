@@ -612,6 +612,6 @@
 "%@ 1 second later" = "%@ 1 second later";
 "Listen" = "Listen";
 "No words in this part. Move it over the lyrics." = "No words in this part. Move it over the lyrics.";
-"Drag the ends, or the middle to move the whole part. Up to 60 s." = "Drag the ends, or the middle to move the whole part. Up to 60 s.";
+"Drag an end to change it, or the middle to move it. Up to 60 s." = "Drag an end to change it, or the middle to move it. Up to 60 s.";
 "1 line" = "1 line";
 "%lld lines" = "%lld lines";
