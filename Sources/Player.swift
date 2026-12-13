@@ -1404,7 +1404,8 @@ final class Player: ObservableObject {
         }
 
         Task {
-            let stream = await YouTube.streamURL(for: videoId, giveUpAfter: YouTube.streamLookupTimeout)
+            let stream = await YouTube.streamURL(for: videoId, giveUpAfter: YouTube.streamLookupTimeout,
+                                                 lastResort: true)
             await MainActor.run {
                 guard self.current?.videoId == videoId else { return }
                 guard let stream else {
@@ -1574,7 +1575,7 @@ final class Player: ObservableObject {
         let videoId = track.videoId
 
         Task {
-            guard let fresh = await YouTube.streamURL(for: videoId) else {
+            guard let fresh = await YouTube.streamURL(for: videoId, lastResort: true) else {
                 // No source would give another link: say so and move on, rather
                 // than sit on the song that failed with nothing happening.
                 await MainActor.run {

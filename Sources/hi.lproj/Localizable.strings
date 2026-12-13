@@ -804,3 +804,9 @@
 /* Playback: stream sources without Android VR */
 "Fallback when visionOS is refused" = "visionOS के अस्वीकार होने पर विकल्प";
 "If the first source is refused, the next one is tried, so playback keeps working when YouTube changes something." = "पहला स्रोत अस्वीकार होने पर अगला आज़माया जाता है, ताकि YouTube कुछ बदले तब भी गाने चलते रहें।";
+
+/* Playback: backup stream sources */
+"visionOS 1.02" = "visionOS 1.02";
+"iOS Producer" = "iOS Producer";
+"A second visionOS version, in case the first is closed" = "दूसरा visionOS संस्करण, अगर पहला बंद हो जाए";
+"Last resort: a 360p file with lower-quality sound" = "आख़िरी विकल्प: कम गुणवत्ता वाली आवाज़ के साथ 360p फ़ाइल";

@@ -256,7 +256,9 @@ enum YouTube {
         if let client { bench(client) }
     }
 
-    static func streamURL(for videoId: String) async -> (url: URL, duration: Double)? {
+    /// `lastResort`: when every source fails, ask for the 360p file as well
+    /// (LastResortStream.swift). Only the song being played asks for it.
+    static func streamURL(for videoId: String, lastResort: Bool = false) async -> (url: URL, duration: Double)? {
         // A stream link is good for one connection and one only — the first
         // request is served and every later one is refused outright. Handing
         // the same link out twice therefore hands out a link that cannot work,
@@ -276,6 +278,7 @@ enum YouTube {
         // answers. Any single client can start being refused; the chain is what
         // keeps playback working when that happens.
         let clients = ordered(await MainActor.run { StreamPrefs.shared.order })
+            + (lastResort ? [StreamClient.iosProducer] : [])
         // Highest bitrate, lowest, or whatever the connection can carry.
         let wantsLowest = await MainActor.run {
             let quality = PlaybackPrefs.shared.quality
@@ -290,6 +293,9 @@ enum YouTube {
                 continue
             }
             VideoArtLog.note("audio: \(client.rawValue) gave \(videoId)")
+            // Never remembered as the source that worked, and never kept for a
+            // later lookup: next time the better sources may answer.
+            if client.isLastResort { return (picked.url, picked.duration) }
             sourceLock.withLock {
                 lastWorked = client
                 sourceOf[picked.url.absoluteString] = client
@@ -473,6 +479,11 @@ enum YouTube {
             return (url, 0)
         }
         mark(live: videoId, false)
+
+        // The last resort answers with a progressive file only.
+        if client.isLastResort {
+            return LastResortStream.pick(streaming, details: details, videoId: videoId)
+        }
 
         guard let formats = streaming["adaptiveFormats"] as? [[String: Any]] else { return nil }
 

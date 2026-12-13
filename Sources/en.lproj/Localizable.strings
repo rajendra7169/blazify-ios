@@ -804,3 +804,9 @@
 /* Playback: stream sources without Android VR */
 "Fallback when visionOS is refused" = "Fallback when visionOS is refused";
 "If the first source is refused, the next one is tried, so playback keeps working when YouTube changes something." = "If the first source is refused, the next one is tried, so playback keeps working when YouTube changes something.";
+
+/* Playback: backup stream sources */
+"visionOS 1.02" = "visionOS 1.02";
+"iOS Producer" = "iOS Producer";
+"A second visionOS version, in case the first is closed" = "A second visionOS version, in case the first is closed";
+"Last resort: a 360p file with lower-quality sound" = "Last resort: a 360p file with lower-quality sound";

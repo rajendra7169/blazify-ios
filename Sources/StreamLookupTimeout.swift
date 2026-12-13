@@ -13,9 +13,10 @@ extension YouTube {
     static let streamLookupTimeout: Double = 25
 
     /// `streamURL(for:)`, or nil once `seconds` have passed without an answer.
-    static func streamURL(for videoId: String, giveUpAfter seconds: Double) async -> (url: URL, duration: Double)? {
+    static func streamURL(for videoId: String, giveUpAfter seconds: Double,
+                          lastResort: Bool = false) async -> (url: URL, duration: Double)? {
         await withTaskGroup(of: Optional<(url: URL, duration: Double)>.self) { group in
-            group.addTask { await streamURL(for: videoId) }
+            group.addTask { await streamURL(for: videoId, lastResort: lastResort) }
             group.addTask {
                 try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 if !Task.isCancelled {
