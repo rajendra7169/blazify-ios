@@ -28,11 +28,16 @@ struct SpatialSoundMenuSwitch: View {
 
             Spacer().frame(height: 12)
 
-            HStack(spacing: 6) {
+            // The highlight slides to the chosen mode, and that mode's picture moves once:
+            // 8D turns a full circle round the head, the others give a small spring.
+            HStack(spacing: gap) {
                 ForEach(SpatialSound.allCases) { sound in
-                    choice(sound)
+                    SpatialSoundChoice(sound: sound, selected: sound == prefs.spatialSound) {
+                        prefs.spatialSound = sound
+                    }
                 }
             }
+            .background(alignment: .leading) { highlight }
             .padding(5)
             .background(Color.white.opacity(0.08))
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -50,29 +55,23 @@ struct SpatialSoundMenuSwitch: View {
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private func choice(_ sound: SpatialSound) -> some View {
-        let selected = sound == prefs.spatialSound
-        let ink: Color = selected ? .black : .white.opacity(0.7)
-        return Button {
-            prefs.spatialSound = sound
-        } label: {
-            VStack(spacing: 4) {
-                SpatialSoundIcon(sound: sound, tint: ink)
-                    .frame(width: 26, height: 26)
-                Text(sound.title)
-                    .font(.system(size: 14, weight: selected ? .bold : .medium))
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 64)
-            .background(selected ? Blaze.amber : Color.clear)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(Rectangle())
-            .animation(.easeInOut(duration: 0.22), value: selected)
+    private let gap: CGFloat = 6
+
+    private var chosenIndex: Int {
+        SpatialSound.allCases.firstIndex(of: prefs.spatialSound) ?? 0
+    }
+
+    /// One amber block behind the three, sliding under whichever is chosen.
+    private var highlight: some View {
+        GeometryReader { g in
+            let count = CGFloat(SpatialSound.allCases.count)
+            let segment = (g.size.width - gap * (count - 1)) / count
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Blaze.amber)
+                .frame(width: segment, height: g.size.height)
+                .offset(x: (segment + gap) * CGFloat(chosenIndex))
+                .animation(.spring(response: 0.31, dampingFraction: 0.78), value: chosenIndex)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func hint(_ sound: SpatialSound) -> String {
@@ -80,6 +79,61 @@ struct SpatialSoundMenuSwitch: View {
         case .off: String(localized: "Normal stereo, as the song was made")
         case .surround: String(localized: "Speakers all round you, with the song's room behind you")
         case .orbit: String(localized: "The song slowly circles your head")
+        }
+    }
+}
+
+/// One mode in the 3D sound switch; its picture moves once when it becomes the chosen one.
+/// Only a change moves it: opening the menu shows the chosen mode standing still.
+private struct SpatialSoundChoice: View {
+    let sound: SpatialSound
+    let selected: Bool
+    let onTap: () -> Void
+
+    /// Counts the times this mode has been chosen; each one plays the picture's move.
+    @State private var plays = 0
+
+    private struct Motion {
+        var turn: Double = 0
+        var scale: Double = 1
+    }
+
+    var body: some View {
+        let ink: Color = selected ? .black : .white.opacity(0.7)
+        let turnTo: Double = sound == .orbit ? 360 : 0
+        let springFrom: Double = sound == .off ? 0.85 : 0.7
+        Button(action: onTap) {
+            VStack(spacing: 4) {
+                SpatialSoundIcon(sound: sound, tint: ink)
+                    .frame(width: 26, height: 26)
+                    .keyframeAnimator(initialValue: Motion(), trigger: plays) { icon, motion in
+                        icon
+                            .rotationEffect(.degrees(motion.turn))
+                            .scaleEffect(CGFloat(motion.scale))
+                    } keyframes: { _ in
+                        KeyframeTrack(\.turn) {
+                            MoveKeyframe(0)
+                            CubicKeyframe(turnTo, duration: 0.9)
+                        }
+                        KeyframeTrack(\.scale) {
+                            MoveKeyframe(springFrom)
+                            SpringKeyframe(1, duration: 0.6, spring: Spring(response: 0.16, dampingRatio: 0.42))
+                        }
+                    }
+                Text(sound.title)
+                    .font(.system(size: 14, weight: selected ? .bold : .medium))
+                    .foregroundStyle(ink)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 64)
+            .contentShape(Rectangle())
+            .animation(.easeInOut(duration: 0.22), value: selected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .onChange(of: selected) { was, now in
+            if now && !was { plays += 1 }
         }
     }
 }
