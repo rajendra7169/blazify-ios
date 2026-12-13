@@ -192,8 +192,8 @@ struct DesignLivePreview: View {
                                startPoint: .top, endPoint: .bottom)
             }
             switch design {
-            // The Radio's own preview comes next; until then it shows as Classic.
-            case .classic, .radio: ClassicPreview(player: player)
+            case .classic: ClassicPreview(player: player)
+            case .radio: RadioPreview(player: player)
             case .ring: RingPreview(player: player)
             case .record: RecordPreview(player: player)
             case .cassette: CassettePreview(player: player)
@@ -508,6 +508,47 @@ private struct RecordPreview: View {
             PreviewMetaRow(player: player)
             Spacer().frame(height: 12)
             PreviewSlider(player: player)
+            Spacer().frame(height: 10)
+            PreviewTransport(player: player)
+            Spacer().frame(height: 10)
+            PreviewQueuePeek()
+        }
+        .padding(16)
+        .padding(.top, 20)   // clear the Dynamic Island pill
+    }
+}
+
+private struct RadioPreview: View {
+    @ObservedObject var player: Player
+    @ObservedObject private var clock: PlaybackClock
+
+    init(player: Player) {
+        self.player = player
+        _clock = ObservedObject(wrappedValue: player.clock)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("Now Playing").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+            Spacer()
+            RadioDialView(
+                player: player,
+                seed: player.artColor,
+                artURL: player.current?.artURL(size: 300),
+                onSeek: player.duration > 0 ? { player.seek(to: $0) } : nil
+            )
+            .padding(.horizontal, 4)
+            Spacer()
+            PreviewMetaRow(player: player)
+            // The dial is the seek bar here, so only the times sit under the title.
+            HStack {
+                Text(timeString(clock.currentTime))
+                Spacer()
+                Text(player.duration > 0 ? timeString(player.duration) : "0:00")
+            }
+            .font(.system(size: 9))
+            .foregroundStyle(.white.opacity(0.8))
+            .padding(.top, 8)
             Spacer().frame(height: 10)
             PreviewTransport(player: player)
             Spacer().frame(height: 10)
