@@ -818,3 +818,7 @@
 "Hide Wrapped for this year?" = "इस साल के लिए Wrapped छिपाएँ?";
 "The Wrapped card goes from Home until next December. You can bring it back in Settings › Content › Show Wrapped card." = "Wrapped कार्ड अगले दिसंबर तक होम से हट जाएगा। इसे सेटिंग › कॉन्टेंट › Wrapped कार्ड दिखाएँ में वापस ला सकते हैं।";
 "Hide" = "छिपाएँ";
+
+/* Lyrics sources page */
+"Looking for other sources…" = "दूसरे स्रोत खोजे जा रहे हैं…";
+"No other sources found for this song" = "इस गाने के लिए कोई दूसरा स्रोत नहीं मिला";

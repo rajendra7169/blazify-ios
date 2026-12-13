@@ -818,3 +818,7 @@
 "Hide Wrapped for this year?" = "Hide Wrapped for this year?";
 "The Wrapped card goes from Home until next December. You can bring it back in Settings › Content › Show Wrapped card." = "The Wrapped card goes from Home until next December. You can bring it back in Settings › Content › Show Wrapped card.";
 "Hide" = "Hide";
+
+/* Lyrics sources page */
+"Looking for other sources…" = "Looking for other sources…";
+"No other sources found for this song" = "No other sources found for this song";

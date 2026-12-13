@@ -299,7 +299,10 @@ struct PlayerView: View {
 
     @ViewBuilder private var content: some View {
         if lyricsMode {
-            standardLayout {
+            // No double-tap-to-jump layer here: laid over the whole stage it sat on
+            // top of the Sources and Make video pills and the lines themselves, and
+            // swallowed their single taps (a line already seeks when tapped).
+            standardLayout(tapToSeek: false) {
                 LyricsPane(player: player, immersive: immersive)
                     .transition(.opacity)
             }

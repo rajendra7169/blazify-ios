@@ -38,6 +38,9 @@ struct LyricsPane: View {
     /// button simply would not press.
     private var pickerDisabled: Bool { candidates.isEmpty && result == nil }
     @State private var loading = true
+    /// True while the other sources are still being looked up for a song whose
+    /// words came from the phone (downloaded, cached or chosen before).
+    @State private var searchingSources = false
     @State private var showVersions = false
     // Lyrics as a video: pick lines, then the video screen.
     @State private var showPick = false
@@ -89,7 +92,8 @@ struct LyricsPane: View {
             loadOffset()
         }
         .sheet(isPresented: $showVersions) {
-            LyricsVersionPicker(candidates: candidates, current: result) { pick in
+            LyricsVersionPicker(candidates: candidates, current: result,
+                                currentProvider: provider, searching: searchingSources) { pick in
                 result = pick.result
                 prepareSecondary(result)
                 provider = pick.provider
@@ -632,6 +636,8 @@ struct LyricsPane: View {
         loading = true
         result = nil
         candidates = []
+        searchingSources = false
+        provider = Lyrics.sourceName
         manualOffset = 0
         autoScroll = true
         frozenIndex = 0
@@ -648,6 +654,18 @@ struct LyricsPane: View {
             prepareSecondary(result)
             loading = false
             ready = true
+            // Sources used to open on an empty page for these songs: the other
+            // sources were never looked up. Look them up now (quietly; offline it
+            // simply finds none).
+            searchingSources = true
+            let found = await LyricsCache.shared.warm(videoId: track.videoId, title: track.title,
+                                                      artist: track.artist, duration: knownDuration)
+            await MainActor.run {
+                candidates = found
+                searchingSources = false
+                // Name where the phone's copy came from when one of the sources has the same words.
+                if let match = found.first(where: { $0.result == cached }) { provider = match.provider }
+            }
             return
         }
 
@@ -660,9 +678,10 @@ struct LyricsPane: View {
             ready = true
             // Still offer the alternatives; the player has usually warmed these
             // already, so the picker fills in without another five-provider search.
+            searchingSources = true
             let found = await LyricsCache.shared.warm(videoId: track.videoId, title: track.title,
                                                       artist: track.artist, duration: knownDuration)
-            await MainActor.run { candidates = found }
+            await MainActor.run { candidates = found; searchingSources = false }
             return
         }
 
@@ -692,12 +711,41 @@ struct LyricsPane: View {
 struct LyricsVersionPicker: View {
     let candidates: [LyricsCandidate]
     let current: LyricsResult?
+    var currentProvider: String = ""
+    var searching: Bool = false
     let onPick: (LyricsCandidate) -> Void
     @Environment(\.dismiss) private var dismiss
+
+    /// The words showing came from somewhere the list does not hold (the phone's
+    /// own copy): name it at the top so the page is never blank.
+    private var showsCurrentRow: Bool {
+        current != nil && !candidates.contains(where: { $0.result == current })
+    }
 
     var body: some View {
         NavigationStack {
             List {
+                if showsCurrentRow {
+                    HStack(spacing: 6) {
+                        Text(currentProvider.isEmpty ? Lyrics.sourceName : currentProvider)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Blaze.amber)
+                        Spacer(minLength: 0)
+                        Image(systemName: "checkmark").foregroundStyle(Blaze.amber)
+                    }
+                    .padding(.vertical, 4)
+                    .listRowBackground(Color.white.opacity(0.05))
+                }
+                if candidates.isEmpty {
+                    HStack(spacing: 10) {
+                        if searching { ProgressView().tint(Blaze.amber) }
+                        Text(searching ? "Looking for other sources…" : "No other sources found for this song")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    .padding(.vertical, 6)
+                    .listRowBackground(Color.clear)
+                }
                 ForEach(candidates) { c in
                     Button { onPick(c) } label: {
                         VStack(alignment: .leading, spacing: 6) {
