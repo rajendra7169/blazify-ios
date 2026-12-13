@@ -77,13 +77,16 @@ struct BlazePlaylistCard: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     GeometryReader { g in
+                        // A long word would break in the middle of the left two thirds,
+                        // so the size steps down until every word fits whole.
+                        let fit = CardTitleFit.size(for: title, room: g.size.width * 0.66)
                         // On the saturated card fill, not the page — white stays
                         // correct in both light and dark.
                         Text(title)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: fit ?? 11, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(2)
-                            .frame(width: g.size.width * 0.66, alignment: .leading)
+                            .frame(width: g.size.width * (fit == nil ? 1 : 0.66), alignment: .leading)
                     }
                     .frame(height: 36)
                     Text(subtitle)

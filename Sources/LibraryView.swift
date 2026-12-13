@@ -120,26 +120,12 @@ struct LibraryView: View {
             Text("Library")
                 .font(.blaze(28, .bold))
                 .foregroundStyle(palette.onSurface)
+                .lineLimit(1)
+                // The title is measured first; the Import capsule shortens to the room left.
+                .layoutPriority(1)
 
-            Spacer(minLength: 0)
-
-            Button { importingSpotify = true } label: {
-                HStack(spacing: 8) {
-                    // Every app a playlist can come from, so it is plain at a glance
-                    // what can be brought in.
-                    ImportLogoStack(size: 18, ring: palette.surfaceHigh)
-                    Text("Import playlist")
-                        .font(.blaze(13, .semibold))
-                        .foregroundStyle(palette.onSurface)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(palette.surfaceHigh)
-                .clipShape(Capsule())
-            }
-            .buttonStyle(.plain)
+            LibraryImportButton { importingSpotify = true }
+                .frame(maxWidth: .infinity, alignment: .trailing)
 
             Button {
                 if auth.isLoggedIn { showAccount = true } else { showLogin = true }
