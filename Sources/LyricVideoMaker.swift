@@ -257,7 +257,7 @@ enum LyricVideoMaker {
 
     /// Everything that changes the picture or sound, hashed: the same key means the same video.
     private static func key(_ data: LyricVideoData, spec: LyricSpec) -> String {
-        var text = "6|\(spec.id)|\(outHeight)|\(data.videoId)|\(data.songStart)-\(data.songEnd)|\(data.title)|\(data.artist)|"
+        var text = "7|\(spec.id)|\(outHeight)|\(data.videoId)|\(data.songStart)-\(data.songEnd)|\(data.title)|\(data.artist)|"
         for line in data.lines { text += "\(line.text)@\(line.start);" }
         return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }

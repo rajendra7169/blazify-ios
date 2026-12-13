@@ -431,13 +431,15 @@ final class StyleLyricScene: LyricScene {
             c.drawRadialGradient(v, startCenter: centre, startRadius: 0, endCenter: centre,
                                  endRadius: hypot(LV.W / 2, frameH / 2) * 1.05, options: [.drawsAfterEndLocation])
         }
-        LV.fill(c, CGRect(x: 0, y: 0, width: LV.W, height: frameH), UIColor(white: 0, alpha: 0.19))
+        // Photos keeps the pictures bright: no dimming over them, and only a light shade behind
+        // the words, whose own shadow keeps them readable.
+        if !bare { LV.fill(c, CGRect(x: 0, y: 0, width: LV.W, height: frameH), UIColor(white: 0, alpha: 0.19)) }
         // The shade behind the words follows them.
         let by = min(max(CGFloat(place.y) * frameH, topRoom), frameH - bottomRoom)
-        let band = CGGradient(colorsSpace: space, colors: [UIColor.clear.cgColor, UIColor(white: 0, alpha: 0.5).cgColor,
+        let band = CGGradient(colorsSpace: space, colors: [UIColor.clear.cgColor, UIColor(white: 0, alpha: bare ? 0.25 : 0.5).cgColor,
                                                            UIColor.clear.cgColor] as CFArray, locations: [0, 0.5, 1])!
         c.drawLinearGradient(band, start: CGPoint(x: 0, y: by - bandH), end: CGPoint(x: 0, y: by + bandH), options: [])
-        let head = CGGradient(colorsSpace: space, colors: [UIColor(white: 0, alpha: 0.5).cgColor, UIColor.clear.cgColor] as CFArray,
+        let head = CGGradient(colorsSpace: space, colors: [UIColor(white: 0, alpha: bare ? 0.31 : 0.5).cgColor, UIColor.clear.cgColor] as CFArray,
                               locations: [0, 1])!
         c.drawLinearGradient(head, start: .zero, end: CGPoint(x: 0, y: headH), options: [])
         let foot = CGGradient(colorsSpace: space, colors: [UIColor.clear.cgColor, UIColor(white: 0, alpha: 0.75).cgColor] as CFArray,
