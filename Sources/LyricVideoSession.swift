@@ -34,6 +34,7 @@ final class LyricVideoSession: ObservableObject {
         let edits: ClipEdits
         let photos: PhotoSet
         let simple: LyricTextStyle
+        let photoPlace: TextPlace
     }
 
     let request: LyricVideoRequest
@@ -47,6 +48,8 @@ final class LyricVideoSession: ObservableObject {
     @Published private(set) var photos: PhotoSet = .none
     /// The text animation for Photos.
     @Published private(set) var simple: LyricTextStyle = .karaoke
+    /// Where Photos' words sit and how big, moved and sized on the preview.
+    @Published private(set) var photoPlace = TextPlace.photoStart
     /// Photos picked with none yet: the photo picker opens straight away.
     @Published var pickPhotos = false
     @Published private(set) var history: [Snap] = []
@@ -78,7 +81,7 @@ final class LyricVideoSession: ObservableObject {
     func specOf(_ l: LyricVideoLook) -> LyricSpec {
         switch l {
         case .custom: return LyricSpec(look: l, text: text, photos: photos)
-        case .photos: return LyricSpec(look: l, text: TextLook.photo(simple, text), photos: photos)
+        case .photos: return LyricSpec(look: l, text: TextLook.photo(simple, text, place: photoPlace), photos: photos)
         default: return LyricSpec(look: l)
         }
     }
@@ -90,31 +93,34 @@ final class LyricVideoSession: ObservableObject {
     /// Each change keeps the one before, except changes that come quickly one after another
     /// (a drag, a pinch) count as one.
     func change(text: TextLook? = nil, edits: ClipEdits? = nil, photos: PhotoSet? = nil,
-                simple: LyricTextStyle? = nil) {
+                simple: LyricTextStyle? = nil, photoPlace: TextPlace? = nil) {
         let t = text ?? self.text, e = edits ?? self.edits, p = photos ?? self.photos, s = simple ?? self.simple
-        if t == self.text, e == self.edits, p === self.photos, s == self.simple { return }
+        let pp = photoPlace ?? self.photoPlace
+        if t == self.text, e == self.edits, p === self.photos, s == self.simple, pp == self.photoPlace { return }
         let now = Date()
         if now.timeIntervalSince(lastChange) > 0.7 {
-            history.append(Snap(text: self.text, edits: self.edits, photos: self.photos, simple: self.simple))
+            history.append(Snap(text: self.text, edits: self.edits, photos: self.photos, simple: self.simple,
+                                photoPlace: self.photoPlace))
             if history.count > 40 { history.removeFirst() }
         }
         lastChange = now
-        apply(t, e, p, s)
+        apply(Snap(text: t, edits: e, photos: p, simple: s, photoPlace: pp))
     }
 
     func undo() {
         guard let s = history.popLast() else { return }
         lastChange = .distantPast
-        apply(s.text, s.edits, s.photos, s.simple)
+        apply(s)
     }
 
-    private func apply(_ t: TextLook, _ e: ClipEdits, _ p: PhotoSet, _ s: LyricTextStyle) {
-        let editsChanged = e != edits
-        let photosChanged = p !== photos
-        text = t
-        edits = e
-        photos = p
-        simple = s
+    private func apply(_ s: Snap) {
+        let editsChanged = s.edits != edits
+        let photosChanged = s.photos !== photos
+        text = s.text
+        edits = s.edits
+        photos = s.photos
+        simple = s.simple
+        photoPlace = s.photoPlace
         if editsChanged { reload() }
         if photosChanged { refreshColours() }
         customChanged()

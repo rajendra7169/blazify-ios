@@ -244,11 +244,11 @@ struct TextLook: Equatable {
     /// Photos' words: plain white with a soft shadow so they read on any picture, in the middle,
     /// a little smaller than Your style's; the photo filter, dark edges and grain are shared
     /// with it.
-    static func photo(_ style: LyricTextStyle, _ base: TextLook) -> TextLook {
+    static func photo(_ style: LyricTextStyle, _ base: TextLook, place: TextPlace = TextPlace.photoStart) -> TextLook {
         var t = TextLook()
         t.style = style
         t.effect = .shadow
-        t.place = TextPlace(y: 0.5, scale: 0.85)
+        t.place = place
         t.filter = base.filter
         t.vignette = base.vignette
         t.grain = base.grain

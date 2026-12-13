@@ -150,20 +150,27 @@ private struct LyricVideoPick: View {
     private func stage(_ w: CGFloat, _ h: CGFloat) -> some View {
         let spec = session.spec
         let custom = session.look == .custom
+        let photo = session.look == .photos
         let size = fit(w, h - 44, spec.frameH)
         return VStack(spacing: 0) {
             LyricLivePreview(data: data, spec: spec, still: session.previews[spec.id],
-                             beatsReady: session.beatsReady, place: spec.text.place, movable: custom) { p in
-                guard custom else { return }
-                var t = session.text
-                t.place = p
-                session.change(text: t)
+                             beatsReady: session.beatsReady, place: spec.text.place, movable: custom || photo) { p in
+                if custom {
+                    var t = session.text
+                    t.place = p
+                    session.change(text: t)
+                } else if photo {
+                    session.change(photoPlace: p)
+                }
             }
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: 16))
             HStack(spacing: 0) {
-                Text(String(format: String(localized: "%@ · %lld s"), session.request.title,
-                            Int(data.seconds.rounded())))
+                // Where the words can be moved, say how; otherwise the song and the length.
+                Text(custom || photo
+                     ? String(localized: "Tap the words to move or resize them")
+                     : String(format: String(localized: "%@ · %lld s"), session.request.title,
+                              Int(data.seconds.rounded())))
                     .font(.system(size: 13))
                     .foregroundStyle(palette.onSurfaceVariant)
                     .lineLimit(1)
@@ -177,7 +184,8 @@ private struct LyricVideoPick: View {
                 .disabled(session.history.isEmpty)
                 .accessibilityLabel(Text("Undo"))
             }
-            .frame(width: max(size.width, 240), height: 44)
+            .padding(.leading, 8)
+            .frame(width: w, height: 44)
         }
     }
 

@@ -627,3 +627,6 @@
 
 /* Lyrics as a video: simpler tools */
 "Text" = "टेक्स्ट";
+
+/* Lyrics as a video: move and resize box */
+"Tap the words to move or resize them" = "शब्द सार्न वा सानो-ठूलो पार्न तिनमा ट्याप गर्नुहोस्";

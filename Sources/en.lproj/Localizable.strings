@@ -627,3 +627,6 @@
 
 /* Lyrics as a video: simpler tools */
 "Text" = "Text";
+
+/* Lyrics as a video: move and resize box */
+"Tap the words to move or resize them" = "Tap the words to move or resize them";

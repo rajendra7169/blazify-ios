@@ -64,6 +64,9 @@ struct TextPlace: Equatable {
     var y: Double = 0.583
     var scale: Double = 1
 
+    /// Where Photos' words start: the middle, a little smaller than Your style's.
+    static let photoStart = TextPlace(y: 0.5, scale: 0.85)
+
     static let minScale = 0.6
     static let maxScale = 1.5
 
@@ -302,6 +305,21 @@ final class StyleLyricScene: LyricScene {
         color.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
         if s < 0.15 { return UIColor(red: 1, green: 0.769, blue: 0.42, alpha: 1) }
         return UIColor(hue: h, saturation: min(max(s, 0.5), 0.8), brightness: 1, alpha: 1)
+    }
+
+    /// The text size this scene was made at, so a live preview can grow its box ahead of it.
+    var textScale: Double { min(max(look.place.scale, TextPlace.minScale), TextPlace.maxScale) }
+
+    /// The box the words fill, in the frame's own units: as wide as the widest line and as tall
+    /// as the tallest, where they are placed. It stays put while the lines change, so the live
+    /// preview's move and resize box never jumps under a finger.
+    func textArea() -> CGRect? {
+        guard !lines.isEmpty else { return nil }
+        let w = lines.map(\.inkWidth).max() ?? 0
+        let h = lines.map(\.box.height).max() ?? 0
+        let cx = centreX(w)
+        let cy = centreY(h)
+        return CGRect(x: cx - w / 2, y: cy - h / 2, width: w, height: h)
     }
 
     /// Where the words' middle goes, as placed, kept clear of the sides.
