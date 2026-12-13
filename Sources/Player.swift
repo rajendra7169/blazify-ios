@@ -454,6 +454,7 @@ final class Player: ObservableObject {
         Task { @MainActor in
             defer { self.queueLoading = false }
             var fresh = await self.radioTracks(for: track)
+            VideoArtLog.note("radio \(track.videoId): request 1 brought \(fresh.count) songs")
             if fresh.isEmpty {
                 // One more try: a slow or dropped answer left the queue one song long,
                 // and then it only filled once that song had ended.
@@ -463,6 +464,10 @@ final class Player: ObservableObject {
             // The person may have moved on to another song while this was in flight;
             // songs like the old one would not belong behind the new one.
             guard !self.isLateAnswer(token, for: track.videoId) else { return }
+            guard self.hasTrack else {
+                VideoArtLog.note("radio \(track.videoId): arrived while nothing was loaded, \(fresh.count) not added")
+                return
+            }
             guard self.current?.videoId == track.videoId else {
                 VideoArtLog.note("radio \(track.videoId): moved on, \(fresh.count) not added")
                 return
@@ -568,11 +573,15 @@ final class Player: ObservableObject {
         let mix = await YouTube.mix(playlistId: "RDAMVM" + track.videoId)
             .filter { !$0.videoId.isEmpty && $0.videoId != track.videoId }
         if !mix.isEmpty { return mix }
-        return await YouTube.related(videoId: track.videoId)
+        // Says why a song ended up playing alone, with nothing to skip to.
+        VideoArtLog.note("queue request for \(track.videoId) (radio) came back with no songs: trying its related songs")
+        let related = await YouTube.related(videoId: track.videoId)
             .flatMap(\.items)
             .filter { $0.browseId == nil }
             .map(\.asTrack)
             .filter { !$0.videoId.isEmpty && $0.videoId != track.videoId }
+        if related.isEmpty { VideoArtLog.note("queue request for \(track.videoId) (related) came back with no songs") }
+        return related
     }
 
     /// Advance if there's somewhere to go. Returns false at the end of the
