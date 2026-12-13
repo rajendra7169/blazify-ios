@@ -142,7 +142,7 @@ struct WrappedHomeCard: View {
             GeometryReader { geo in
                 let w = max(geo.size.width, 1)
                 let zone = WrappedWall.textZone
-                func stop(_ x: CGFloat) -> CGFloat { min(max(x / w, 0), 1) }
+                let stop: (CGFloat) -> CGFloat = { x in min(max(x / w, 0), 1) }
                 ZStack {
                     LinearGradient(stops: [
                         .init(color: container, location: 0),

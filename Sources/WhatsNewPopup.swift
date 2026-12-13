@@ -49,9 +49,9 @@ struct WhatsNewPopup: View {
             let innerV: CGFloat = sideways ? 14 : 20
             // What the title row, the buttons and the paddings take; the demo gets the rest, within
             // limits: full size on most phones, smaller on short ones so the words still show.
-            let demoHeight = sideways
-                ? min(286, max(150, geo.size.height - outerV * 2 - innerV * 2 - 120))
-                : min(286, max(170, geo.size.height - 390))
+            let sideRoom: CGFloat = geo.size.height - outerV * 2 - innerV * 2 - 120
+            let tallRoom: CGFloat = geo.size.height - 390
+            let demoHeight: CGFloat = sideways ? min(286, max(150, sideRoom)) : min(286, max(170, tallRoom))
             let maxWidth: CGFloat = sideways ? 760 : 460
             let width = min(maxWidth, geo.size.width - 36)
             ZStack {

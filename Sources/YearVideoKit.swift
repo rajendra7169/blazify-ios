@@ -744,8 +744,11 @@ extension UIImage {
             let g = Float(p[o + 1]) * 255 / a
             let b = Float(p[o + 2]) * 255 / a
             func ch(_ row: Int) -> Float {
-                min(255, max(0, m[row * 5] * r + m[row * 5 + 1] * g + m[row * 5 + 2] * b
-                    + m[row * 5 + 3] * a + m[row * 5 + 4]))
+                let k: Int = row * 5
+                let rg: Float = m[k] * r + m[k + 1] * g
+                let ba: Float = m[k + 2] * b + m[k + 3] * a
+                let sum: Float = rg + ba + m[k + 4]
+                return min(255, max(0, sum))
             }
             let na = ch(3)
             p[o] = UInt8(ch(0) * na / 255)

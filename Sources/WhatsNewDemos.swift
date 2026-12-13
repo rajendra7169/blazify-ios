@@ -141,7 +141,9 @@ enum WhatsNewDemos {
         let waves = demoSeg(t, 0.28, 0.34) * (1 - demoSeg(t, 0.60, 0.66))
         if waves > 0 {
             for i in 0 ..< 11 {
-                let h = (6 + 26 * abs(sin(t * 2 * .pi * 5 + CGFloat(i) * 0.7))) * waves
+                let phase: CGFloat = t * 2 * CGFloat.pi * 5 + CGFloat(i) * 0.7
+                let swing: CGFloat = abs(sin(phase))
+                let h: CGFloat = (6 + 26 * swing) * waves
                 ctx.wnPill(c.accent.wnFade(0.85 * waves), 87.5 + CGFloat(i) * 10, 82 - h / 2, 5, h)
             }
             ctx.wnCentredText(demoText("Listening…"), 140, 112, 9.5, c.inkSoft.wnFade(waves), bold: false)

@@ -307,7 +307,8 @@ extension GraphicsContext {
     /// The three moving bars that mark the song that is playing.
     func wnPlayingBars(_ c: DemoColors, _ x: CGFloat, _ y: CGFloat, _ t: CGFloat, alpha: CGFloat = 1) {
         for k in 0 ..< 3 {
-            let h = 4 + 8 * abs(sin(t * 2 * .pi * 6 + CGFloat(k) * 1.3))
+            let phase: CGFloat = t * 2 * CGFloat.pi * 6 + CGFloat(k) * 1.3
+            let h: CGFloat = 4 + 8 * abs(sin(phase))
             wnPill(c.accent.wnFade(alpha), x + CGFloat(k) * 4.5, y + 12 - h, 2.8, h, radius: 1.4)
         }
     }

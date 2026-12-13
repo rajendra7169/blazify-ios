@@ -651,7 +651,14 @@ final class StyleLyricScene: LyricScene {
             guard let w = sungWord(l, p) else { continue }
             let dt = t - (w.start - 0.03)
             if dt <= 0 { continue }
-            let flick = dt < 0.24 * pace ? (Int(dt * 42) % 3 == 1 ? 0.25 : 1) : 0.93 + 0.07 * sin(t * 7 + Double(p.word))
+            let flick: Double
+            if dt < 0.24 * pace {
+                let blink: Int = Int(dt * 42) % 3
+                flick = blink == 1 ? 0.25 : 1
+            } else {
+                let phase: Double = t * 7 + Double(p.word)
+                flick = 0.93 + 0.07 * sin(phase)
+            }
             c.saveGState()
             c.clip(to: CGRect(x: o.x + p.rect.minX - 14, y: o.y + p.rect.minY - 50,
                               width: p.rect.width + 28, height: p.rect.height + 100))

@@ -407,7 +407,8 @@ enum PhoneScreens {
         ctx.wnCircle(c.accent, centre.x, centre.y, 26 + 1.5 * sin(t * 12 * .pi))
         ctx.wnIcon("waveform", 75, 128, 22, c.onAccent)
         for i in 0 ..< 11 {
-            let h = 4 + 16 * abs(sin(t * 2 * .pi * 6 + CGFloat(i) * 0.7))
+            let phase: CGFloat = t * 2 * CGFloat.pi * 6 + CGFloat(i) * 0.7
+            let h: CGFloat = 4 + 16 * abs(sin(phase))
             ctx.wnPill(c.accent.wnFade(0.8), 47.5 + CGFloat(i) * 5.2, 182 - h / 2, 2.6, h)
         }
         ctx.wnCentredText(demoText("Listening…"), 75, 204, 7, c.inkSoft, bold: false)
