@@ -203,22 +203,9 @@ struct HomeView: View {
             path.append(item)
             return
         }
-        guard let vid = item.videoId, !vid.isEmpty else { return }
-
-        // Queue the row it came from rather than the one card. Tapping the
-        // third song of a shelf and hearing it stop dead is the whole
-        // complaint: there was never a queue to move on to, and the radio
-        // that would have rescued it only runs once the queue empties, which
-        // for one song means immediately and audibly.
-        let songs = row.filter { $0.browseId == nil && !($0.videoId ?? "").isEmpty }
-        if songs.isEmpty {
-            // Nothing around it, so build a radio behind it instead of leaving
-            // a queue of one.
-            player.playWithRadio(item.asTrack)
-        } else {
-            let start = songs.firstIndex { $0.videoId == vid } ?? 0
-            player.play(songs.map(\.asTrack), startAt: start)
-        }
+        // The song's own radio (or, with the radio off, the row it came from):
+        // see ShelfPlay.swift.
+        player.playFromShelf(item, within: row)
         // No jumping to the full player: somebody tapping a card on Home is
         // still reading Home. The mini player says what started.
     }

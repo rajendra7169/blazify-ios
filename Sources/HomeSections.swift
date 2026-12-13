@@ -57,7 +57,7 @@ struct QuickPicksGrid: View {
                 LazyHGrid(rows: rows, spacing: 12) {
                     ForEach(Array(section.items.enumerated()), id: \.element.id) { pair in
                         Button {
-                            player.play(section.items.map(\.asTrack), startAt: pair.offset)
+                            player.playFromShelf(pair.element, within: section.items)
                         } label: {
                             cell(pair.element)
                         }
@@ -482,8 +482,6 @@ struct HomeSectionScreen: View {
             onOpen(item)
             return
         }
-        let playable = items.filter { $0.browseId == nil && !($0.videoId ?? "").isEmpty }
-        guard let at = playable.firstIndex(where: { $0.videoId == item.videoId }) else { return }
-        player.play(playable.map(\.asTrack), startAt: at)
+        player.playFromShelf(item, within: items)
     }
 }
