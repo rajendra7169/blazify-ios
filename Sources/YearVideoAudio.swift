@@ -125,7 +125,10 @@ final class YVAudio {
 
     /// Decodes the part of the song heard in the video, as 48 kHz stereo floats.
     private func clip(_ song: YVSong, _ k: Int) async throws -> [Float] {
+        let fetchStart = Date()
         let file = try await source(song.id)
+        let kb = ((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) / 1024
+        YVTimes.note("song \(k + 1) fetched in \(YVTimes.ms(fetchStart)) ms (\(kb) KB)")
         let a = YVTimeline.audioStart(k) - (k == 0 ? 0 : Self.fade)
         let b = YVTimeline.audioEnd(k) + (k < 4 ? Self.fade : 0)
         // Song position at video time T: the chorus line sits exactly on the scene's cut.

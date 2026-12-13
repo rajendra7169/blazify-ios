@@ -67,24 +67,8 @@ struct YearVideoView: View {
             }
         case .pick:
             pick
-        case .making(let phase):
-            centered {
-                if let still = model.previews[model.theme] {
-                    Image(uiImage: still)
-                        .resizable()
-                        .aspectRatio(9 / 16, contentMode: .fill)
-                        .frame(height: 300)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .padding(.bottom, 24)
-                }
-                Text(phase == .fetching ? LocalizedStringKey("Fetching the songs") : LocalizedStringKey("Drawing your video"))
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
-                bar(model.progress)
-                    .frame(width: 240, height: 6)
-                    .padding(.top, 12)
-                note("Keep Blazify open until it's done.").padding(.top, 10)
-            }
+        case .making(let render):
+            YVMakingView(render: render, data: model.data, still: model.previews[render.theme])
         case .done(let file, let silent):
             done(file, silent)
         }
@@ -107,6 +91,9 @@ struct YearVideoView: View {
             pill("Make video", primary: true) { model.start() }
                 .padding(.bottom, 16)
         }
+        // The look picked starts being made while the picker is still open, once it has been the
+        // choice for a moment, so pressing Make usually finds it well under way or done.
+        .task(id: model.pickKey) { await model.makeAhead() }
     }
 
     private func themeCard(_ theme: YearVideoTheme) -> some View {
@@ -119,6 +106,18 @@ struct YearVideoView: View {
                         Image(uiImage: preview).resizable().scaledToFill()
                     } else {
                         ProgressView().tint(Self.amber)
+                    }
+                }
+                // Already made: Make shows it at once.
+                .overlay(alignment: .topTrailing) {
+                    if model.made.contains(theme) {
+                        Text("Ready")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Self.ink)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Self.amber))
+                            .padding(6)
                     }
                 }
                 .aspectRatio(9 / 16, contentMode: .fit)
@@ -256,17 +255,19 @@ extension YearVideoTheme {
 final class YearVideoModel: ObservableObject {
     enum Stage {
         case loading, notEnough, pick, failed
-        case making(YearVideoMaker.Phase)
+        case making(YVRender)
         case done(URL, Int)
     }
 
     @Published var stage: Stage = .loading
     @Published var theme: YearVideoTheme = .vinyl
     @Published var previews: [YearVideoTheme: UIImage] = [:]
-    @Published var progress: CGFloat = 0
     @Published var toast: String?
+    /// Looks already made for this year, marked Ready in the picker.
+    @Published var made: Set<YearVideoTheme> = []
+    @Published var previewsDone = false
     private(set) var data: YearVideoData?
-    private let maker = YearVideoMaker()
+    let maker = YearVideoMaker()
     private var job: Task<Void, Never>?
 
     /// Changes whenever the screen shows a different step, for the cross-fade.
@@ -279,6 +280,23 @@ final class YearVideoModel: ObservableObject {
         case .making: return 4
         case .done: return 5
         }
+    }
+
+    /// Changes when the picker's look, or whether the picker is showing, changes.
+    var pickKey: String {
+        let picking: Bool
+        if case .pick = stage { picking = true } else { picking = false }
+        return "\(theme.rawValue)|\(previewsDone)|\(picking)"
+    }
+
+    func makeAhead() async {
+        guard let d = data, previewsDone, case .pick = stage, !made.contains(theme) else { return }
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        if Task.isCancelled { return }
+        let th = theme
+        YVRenders.stopBackground(except: th)
+        let r = YVRenders.request(maker, d, th, background: true)
+        if case .success = await r.task.result { made.insert(th) }
     }
 
     func load() async {
@@ -299,30 +317,28 @@ final class YearVideoModel: ObservableObject {
             }.value
             previews[th] = still
         }
+        for th in YearVideoTheme.allCases where maker.ready(d, th) != nil { made.insert(th) }
+        previewsDone = true
     }
 
     func start() {
         guard let d = data else { return }
         job?.cancel()
         UIApplication.shared.isIdleTimerDisabled = true
-        progress = 0
-        stage = .making(.fetching)
         let picked = theme
         let maker = self.maker
+        let r = YVRenders.request(maker, d, picked)
+        stage = .making(r)
         job = Task { [weak self] in
             do {
-                let (file, silent) = try await maker.make(d, picked) { phase, p in
-                    Task { @MainActor [weak self] in
-                        guard let self, case .making(let current) = self.stage else { return }
-                        // Fetching is the first 35 %, drawing the rest.
-                        self.progress = phase == .fetching ? p * 0.35 : 0.35 + p * 0.65
-                        if current != phase { self.stage = .making(phase) }
-                    }
-                }
+                let (file, silent) = try await r.task.value
+                self?.made.insert(picked)
+                // The other looks are made behind this one, so trying another is quick.
+                YVRenders.makeOthers(maker, d, done: picked)
                 self?.stage = .done(file, silent)
             } catch is CancellationError {
             } catch {
-                VideoArtLog.note("year video failed: \(error)")
+                YVTimes.note("failed: \(error)")
                 self?.stage = .failed
             }
             UIApplication.shared.isIdleTimerDisabled = false
@@ -356,6 +372,7 @@ final class YearVideoModel: ObservableObject {
 
     func close() {
         job?.cancel()
+        YVRenders.stopAll()
         UIApplication.shared.isIdleTimerDisabled = false
         maker.cleanUp()
     }

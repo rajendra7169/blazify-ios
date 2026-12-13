@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import UIKit
 
@@ -133,21 +134,118 @@ final class YearVideoMaker {
 
     func scene(_ data: YearVideoData, _ theme: YearVideoTheme) -> YearScene { yearScene(theme, data) }
 
-    /// Makes the MP4. Returns the file and how many songs had to stay silent.
+    /// Makes the MP4, or hands back the one already made from the same year, songs, words and
+    /// look. Returns the file and how many songs had to stay silent.
     func make(_ data: YearVideoData, _ theme: YearVideoTheme,
-              progress: @escaping (Phase, CGFloat) -> Void) async throws -> (URL, Int) {
+              progress: @escaping (Phase, CGFloat) -> Void,
+              preview: @escaping (UIImage) -> Void = { _ in }) async throws -> (URL, Int) {
+        // One video at a time: they share the phone's video encoder, and a render that was just
+        // stopped finishes letting go of it before the next one starts.
+        await Self.encoding.lock()
+        do {
+            let made = try await makeAlone(data, theme, progress: progress, preview: preview)
+            await Self.encoding.unlock()
+            return made
+        } catch {
+            await Self.encoding.unlock()
+            throw error
+        }
+    }
+
+    private func makeAlone(_ data: YearVideoData, _ theme: YearVideoTheme,
+                           progress: @escaping (Phase, CGFloat) -> Void,
+                           preview: @escaping (UIImage) -> Void) async throws -> (URL, Int) {
+        try Task.checkCancellation()
+        if let done = ready(data, theme) { return done }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let (pcm, silent) = await YVAudio(dir: dir.appendingPathComponent("audio", isDirectory: true))
-            .build(data.songs) { progress(.fetching, $0) }
+        let (pcm, silent) = await soundtrack(data) { progress(.fetching, $0) }
+        try Task.checkCancellation()
         if silent >= 3 { throw Failed(why: "Too many songs could not be fetched") }
-        let out = dir.appendingPathComponent("Blazify-\(data.year)-\(theme.rawValue).mp4")
-        let scene = self.scene(data, theme)
-        try await YVEncoder(out).encode(scene, pcm: pcm) { progress(.drawing, $0) }
+        let out = file(data, theme)
+        let part = dir.appendingPathComponent(out.lastPathComponent + ".part.mp4")
+        try await YVEncoder(part).encode(newScene: { yearScene(theme, data) }, pcm: pcm, workers: Self.workers,
+                                         lines: Self.height, progress: { progress(.drawing, $0) }, onFrame: preview)
+        // Only a finished video gets its name and its key, so a cut-off one is never reused.
+        try? FileManager.default.removeItem(at: out)
+        try FileManager.default.moveItem(at: part, to: out)
+        try "\(key(data, theme))\n\(silent)".write(to: keyFile(out), atomically: true, encoding: .utf8)
         return (out, silent)
     }
 
-    /// Drops the fetched songs; the finished videos stay until the cache is cleared.
+    /// The video of `theme` for this data if it is already made, else nil.
+    func ready(_ data: YearVideoData, _ theme: YearVideoTheme) -> (URL, Int)? {
+        let out = file(data, theme)
+        guard let text = try? String(contentsOf: keyFile(out), encoding: .utf8) else { return nil }
+        let lines = text.components(separatedBy: "\n")
+        let size = (try? out.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size > 0, lines.first == key(data, theme) else { return nil }
+        return (out, lines.count > 1 ? Int(lines[1]) ?? 0 : 0)
+    }
+
+    private func file(_ data: YearVideoData, _ theme: YearVideoTheme) -> URL {
+        dir.appendingPathComponent("Blazify-\(data.year)-\(theme.rawValue).mp4")
+    }
+
+    private func keyFile(_ out: URL) -> URL { dir.appendingPathComponent(out.lastPathComponent + ".key") }
+
+    /// Everything a video shows: when any of it changes, the old video no longer fits.
+    private func key(_ data: YearVideoData, _ theme: YearVideoTheme) -> String {
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        var text = "\(theme.rawValue)|\(Self.height)|\(data.year)|\(data.minutes)|\(data.songsPlayed)|"
+            + "\(data.artistCount)|\(data.topArtist ?? "")|\(build)|\(Locale.current.identifier)|\(data.strings.recap)|"
+        for sg in data.songs {
+            text += "\(sg.id),\(sg.title),\(sg.artist),\(sg.plays),\(sg.chorusMs),\(sg.photo != nil),\(Int(sg.cover.size.width)),"
+            for l in sg.lines { text += "\(l.text)@\(l.start);" }
+            text += "|"
+        }
+        return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The five choruses, fetched and mixed once and shared by every look made after.
+    private func soundtrack(_ data: YearVideoData, progress: @escaping (CGFloat) -> Void) async -> ([Int16], Int) {
+        let songs = data.songs.map { "\($0.id)@\($0.chorusMs)" }.joined(separator: ",")
+        if let hit = Self.mixedLock.withLock({ Self.mixed }), hit.key == songs {
+            progress(1)
+            return (hit.pcm, hit.silent)
+        }
+        let started = Date()
+        let (pcm, silent) = await YVAudio(dir: dir.appendingPathComponent("audio", isDirectory: true))
+            .build(data.songs, progress: progress)
+        YVTimes.note("soundtrack \(YVTimes.ms(started)) ms for \(data.songs.count) songs")
+        Self.mixedLock.withLock { Self.mixed = (songs, pcm, silent) }
+        return (pcm, silent)
+    }
+
+    /// How tall the video is, from the phone's hardware alone (so the same phone always makes the
+    /// same file): 1080p on phones with plenty of memory and cores, 540p on small ones, 720p
+    /// otherwise. Status and chat apps shrink a video to about 720p anyway, and every step down
+    /// draws in roughly half the time.
+    static let height: Int = {
+        let info = ProcessInfo.processInfo
+        let gb = Double(info.physicalMemory) / 1_073_741_824
+        let cores = info.activeProcessorCount
+        if gb < 3 || cores <= 4 { return 960 }
+        if gb >= 5.5 && cores >= 6 { return 1920 }
+        return 1280
+    }()
+
+    /// How many frames are drawn at once: up to four, leaving two cores for the screen and the
+    /// encoder; two on a phone with little memory.
+    static let workers: Int = {
+        let info = ProcessInfo.processInfo
+        let byCores = min(max(info.activeProcessorCount - 2, 1), 4)
+        let byMemory = Double(info.physicalMemory) / 1_073_741_824 >= 4 ? 4 : 2
+        return min(byCores, byMemory)
+    }()
+
+    private static let encoding = YVLock()
+    private static let mixedLock = NSLock()
+    private static var mixed: (key: String, pcm: [Int16], silent: Int)?
+
+    /// Drops the fetched songs and the mixed soundtrack; the finished videos stay until the cache
+    /// is cleared.
     func cleanUp() {
+        Self.mixedLock.withLock { Self.mixed = nil }
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("audio", isDirectory: true))
     }
 
@@ -327,6 +425,28 @@ final class YearVideoMaker {
             let a = start + len * CGFloat(acc) / CGFloat(total)
             acc += r.length + 1
             return YVWord(from: r.location, to: r.location + r.length, start: a, end: start + len * CGFloat(acc) / CGFloat(total))
+        }
+    }
+}
+
+/// A lock for async work: one holder at a time, the rest wait their turn.
+actor YVLock {
+    private var busy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func lock() async {
+        if !busy {
+            busy = true
+            return
+        }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func unlock() {
+        if waiting.isEmpty {
+            busy = false
+        } else {
+            waiting.removeFirst().resume()
         }
     }
 }
