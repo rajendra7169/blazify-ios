@@ -72,6 +72,7 @@ Screenshots, install guides and everything else: **[blazify website](https://raj
 | Feature | What it does |
 |---|---|
 | **Equalizer** | Multi-band, with its own DSP and presets |
+| **3D sound** | Surround places the song on speakers around you, 8D circles it round your head; one tap in the player menu |
 | **Audio cache** | Songs held as you play them, so replays cost no data |
 | **Stream sources** | Choose which clients are used to resolve audio |
 
@@ -83,12 +84,13 @@ Screenshots, install guides and everything else: **[blazify website](https://raj
 | **Romanization** | For singing along to a script you cannot read |
 | **AI translation** | Optional, with your own API key. Nothing is bundled |
 | **Lyrics cache** | Kept for offline reading |
+| **Lyrics as a video** | Pick a part of the song and get a vertical video of its words lighting up as they are sung: Cover, Poster, Paper, Your style or your own photos, with words you can move and resize. Works for lyrics without timing too |
 
 ### 🎨 Look & Feel
 
 | Feature | What it does |
 |---|---|
-| **Player designs** | Vinyl turntable, cassette tape, ring, video art, and more |
+| **Player designs** | Vintage radio, vinyl turntable, cassette tape, ring, video art, and more |
 | **Colour from artwork** | The interface takes its colour from what is playing |
 | **Live preview** | Change the look and watch it change as you pick |
 | **Home widget** | A separate widget target |
@@ -101,7 +103,7 @@ Screenshots, install guides and everything else: **[blazify website](https://raj
 | **Sign in with Google** | Optional. Brings your YouTube Music library and playlists |
 | **Speed dial** | Pin the songs and playlists you reach for to the top of Home |
 | **For you** | Starts your account's own YouTube Music Supermix |
-| **Import from Spotify** | Rebuild a shared Spotify playlist here, each song matched on name and length |
+| **Import playlists** | Paste a link from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana; the app is recognised from the link and each song is found |
 | **Share a playlist** | Hand one over as a link or a square to scan. The songs travel in the link itself |
 | **Blocked artists** | Turn an artist away and they stay out of Home, search and radio |
 | **Backup & restore** | Your whole library in one file |
@@ -109,6 +111,9 @@ Screenshots, install guides and everything else: **[blazify website](https://raj
 | **last.fm** | Scrobble what you play, with your own credentials |
 | **ListenBrainz** | An open listening history you own, with your own token |
 | **Listening stats** | What you actually played, and how much |
+| **Wrapped** | Your year in pages that move with the beat, with your top songs playing as one flowing mix |
+| **Year video** | 30 seconds of your top five with their real sound and lyrics, ready to share |
+| **Offline search** | Finds downloaded, cached and local songs with no connection |
 | **Siri intents** | App intents for voice control |
 
 ---
