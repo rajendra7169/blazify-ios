@@ -325,6 +325,7 @@ struct WrappedPlaylistPage: View {
 /// The last page: thanks, and the way out.
 struct WrappedConclusionPage: View {
     let isVisible: Bool
+    let onMakeVideo: () -> Void
     let onClose: () -> Void
     @Environment(\.wrappedPalette) private var palette
 
@@ -345,7 +346,19 @@ struct WrappedConclusionPage: View {
                 .tracking(3)
                 .foregroundStyle(palette.accent)
                 .wrappedReveal(isVisible, 600)
-            Spacer().frame(height: 40)
+            Spacer().frame(height: 36)
+            // The year as a 30-second video with the real songs, ready for Stories.
+            Button(action: onMakeVideo) {
+                Text("Make my year video")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(palette.onAccent)
+                    .padding(.horizontal, 34)
+                    .frame(height: 54)
+                    .background(palette.accent, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .wrappedReveal(isVisible, 750)
+            Spacer().frame(height: 12)
             Button(action: onClose) {
                 Text("Close Wrapped")
                     .font(.system(size: 16, weight: .bold))
@@ -356,7 +369,7 @@ struct WrappedConclusionPage: View {
                         .strokeBorder(palette.accent, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
-            .wrappedReveal(isVisible, 800)
+            .wrappedReveal(isVisible, 850)
         }
     }
 }

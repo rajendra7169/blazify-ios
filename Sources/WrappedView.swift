@@ -7,10 +7,17 @@ import SwiftUI
 /// under it. The same pages, words and songs as the Android app.
 struct WrappedView: View {
     @ObservedObject var player: Player
+    /// Opened from the Home card's Video: straight to the last page with the video maker up, once
+    /// the year has been counted.
+    var startWithVideo = false
     let onClose: () -> Void
 
     @ObservedObject private var store = WrappedStore.shared
     @StateObject private var audio = WrappedAudio()
+    /// The year video maker, over Wrapped. It plays the songs itself, so Wrapped's music waits.
+    @State private var showVideo = false
+    /// Only the first time, not again when the view comes back.
+    @State private var videoOpened = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.palette) private var appPalette
     /// Where the pages are scrolled to, page by page with the fraction between. Kept out of this
@@ -100,12 +107,26 @@ struct WrappedView: View {
             // Every song is looked up now, in the order the pages need them, then the rest of
             // the year's top ten, which carry on when a page is lingered on.
             audio.prime(pages.compactMap { store.trackMap[$0] } + store.stats.topSongs.prefix(10).map(\.id))
+            if startWithVideo, !videoOpened, store.isDataReady {
+                videoOpened = true
+                page = pages.last
+                openVideo()
+            }
             playPage()
         }
         .onChange(of: page) { _, _ in playPage() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { audio.resume() } else { audio.pause() }
+            if phase == .active { if !showVideo { audio.resume() } } else { audio.pause() }
         }
+        .fullScreenCover(isPresented: $showVideo, onDismiss: { audio.resume() }) {
+            YearVideoView(player: player)
+        }
+    }
+
+    /// Makes and shares the year video, from the share button at the top or the last page.
+    private func openVideo() {
+        audio.pause()
+        showVideo = true
     }
 
     private func topBar(_ palette: WrappedPalette) -> some View {
@@ -139,6 +160,16 @@ struct WrappedView: View {
             }
             .padding(.leading, 8)
             Spacer(minLength: 0)
+            // Share makes and shares the year video.
+            Button(action: openVideo) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                    .frame(width: 42, height: 42)
+                    .background(palette.text.opacity(0.10), in: Circle())
+            }
+            .padding(.horizontal, 4)
+            .accessibilityLabel(Text("Your year as a video"))
             Button { audio.toggleMute() } label: {
                 Image(systemName: audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 17, weight: .semibold))
@@ -156,7 +187,8 @@ struct WrappedView: View {
     }
 
     private func playPage() {
-        guard store.isDataReady, !store.trackMap.isEmpty else { return }
+        // The video maker plays the songs itself; nothing should start under it.
+        guard !showVideo, store.isDataReady, !store.trackMap.isEmpty else { return }
         let current = page ?? pages.first
         guard let current else { return }
         audio.playTrack(store.trackMap[current])
@@ -242,7 +274,7 @@ struct WrappedView: View {
         case .playlist:
             WrappedPlaylistPage(store: store, isVisible: visible(kind))
         case .conclusion:
-            WrappedConclusionPage(isVisible: visible(kind), onClose: onClose)
+            WrappedConclusionPage(isVisible: visible(kind), onMakeVideo: openVideo, onClose: onClose)
         }
     }
 }
@@ -256,6 +288,8 @@ struct WrappedHomeSlot: View {
     @Environment(\.palette) private var palette
     @ObservedObject private var store = WrappedStore.shared
     @State private var open = false
+    /// The card's Video: Wrapped opens on its last page with the year video maker up.
+    @State private var openWithVideo = false
     @State private var hiddenNote = false
 
     var body: some View {
@@ -268,6 +302,10 @@ struct WrappedHomeSlot: View {
                     topArtist: store.stats.topArtists.first?.name,
                     song: WrappedSongColors.of(player.hasTrack ? player.artColor : palette.accent, dark: palette.dark),
                     onOpen: { open = true },
+                    onVideo: {
+                        openWithVideo = true
+                        open = true
+                    },
                     onHide: hide)
                     .transition(.opacity)
                     .task {
@@ -291,8 +329,8 @@ struct WrappedHomeSlot: View {
         }
         .animation(.easeInOut(duration: 0.3), value: store.showsCard)
         .animation(.easeInOut(duration: 0.3), value: hiddenNote)
-        .fullScreenCover(isPresented: $open) {
-            WrappedView(player: player) { open = false }
+        .fullScreenCover(isPresented: $open, onDismiss: { openWithVideo = false }) {
+            WrappedView(player: player, startWithVideo: openWithVideo) { open = false }
                 .environment(\.palette, palette)
         }
     }

@@ -810,3 +810,6 @@
 "iOS Producer" = "iOS Producer";
 "A second visionOS version, in case the first is closed" = "A second visionOS version, in case the first is closed";
 "Last resort: a 360p file with lower-quality sound" = "Last resort: a 360p file with lower-quality sound";
+
+/* Wrapped makes the year video: the Home card's Video */
+"Video" = "Video";

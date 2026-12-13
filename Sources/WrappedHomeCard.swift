@@ -105,6 +105,8 @@ struct WrappedHomeCard: View {
     let topArtist: String?
     let song: WrappedSongColors
     let onOpen: () -> Void
+    /// Opens Wrapped on its last page with the year video maker up.
+    let onVideo: () -> Void
     let onHide: () -> Void
 
     @Environment(\.palette) private var appPalette
@@ -178,25 +180,41 @@ struct WrappedHomeCard: View {
                     .foregroundStyle(onContainer.opacity(0.72))
                     .lineLimit(1)
                 Spacer().frame(height: 11)
-                Button(action: onOpen) {
-                    Group {
-                        if ready {
-                            Text("Open").font(.system(size: 15, weight: .bold)).foregroundStyle(song.ink).lineLimit(1)
-                        } else {
-                            BlazeLoader(size: 18, tint: song.ink)
+                HStack(spacing: 14) {
+                    Button(action: onOpen) {
+                        Group {
+                            if ready {
+                                Text("Open").font(.system(size: 15, weight: .bold)).foregroundStyle(song.ink).lineLimit(1)
+                            } else {
+                                BlazeLoader(size: 18, tint: song.ink)
+                            }
                         }
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 9)
+                        .frame(minHeight: 40)
+                        .background(LinearGradient(colors: [song.start, song.end], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .clipShape(Capsule())
+                        .shadow(color: song.start.opacity(0.6), radius: 6, y: 2)
+                        .opacity(ready ? 1 : 0.6)
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 9)
-                    .frame(minHeight: 40)
-                    .background(LinearGradient(colors: [song.start, song.end], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .clipShape(Capsule())
-                    .shadow(color: song.start.opacity(0.6), radius: 6, y: 2)
-                    .opacity(ready ? 1 : 0.6)
+                    .buttonStyle(.plain)
+                    .disabled(!ready)
+                    .animation(.easeInOut(duration: 0.5), value: song)
+                    if ready {
+                        Button(action: onVideo) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "play.fill").font(.system(size: 14))
+                                Text("Video").font(.system(size: 14, weight: .bold)).lineLimit(1)
+                            }
+                            .foregroundStyle(onContainer.opacity(0.85))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 8)
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Your year as a video"))
+                    }
                 }
-                .buttonStyle(.plain)
-                .disabled(!ready)
-                .animation(.easeInOut(duration: 0.5), value: song)
             }
             .frame(maxWidth: 300, alignment: .leading)
             .padding(.leading, 18)
@@ -228,7 +246,7 @@ struct WrappedHomeCard: View {
         }
         // Only a little rounded, like the song and playlist covers around it on Home.
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        // The whole card opens Wrapped; the ✕ and Open keep their own taps.
+        // The whole card opens Wrapped; the ✕, Open and Video keep their own taps.
         .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .onTapGesture(perform: onOpen)
         .padding(16)
