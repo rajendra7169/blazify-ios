@@ -255,7 +255,8 @@ final class WrappedStore: ObservableObject {
 
     private static let unknownLength: Double = 210
 
-    private static func count(year: Int) -> WrappedStats {
+    /// The year's numbers. The year video reads them from here too, so the two always agree.
+    static func count(year: Int) -> WrappedStats {
         let span = WrappedYear.span(year)
         let known = Dictionary(PlayHistory.tracks.map { ($0.videoId, $0) }, uniquingKeysWith: { a, _ in a })
 

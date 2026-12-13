@@ -5,8 +5,9 @@ import UIKit
 /// Blazify Project (C) 2026
 /// Licensed under GPL-3.0
 
-/// The year in numbers, read from this phone's listening history: the top five songs and how
-/// often each played, the minutes, how many songs and artists, and the artist of the year.
+/// The year in numbers, as Wrapped counts them (WrappedStore.count): the top five songs and how
+/// often each played, the minutes, how many songs and artists, and the artist of the year. One
+/// count for both, so the video never shows other numbers than the Wrapped pages before it.
 struct YVYearStats {
     let year: Int
     /// Most played first.
@@ -18,37 +19,15 @@ struct YVYearStats {
 
     /// December looks back on the year that is ending, every other month on the last full year,
     /// the way Wrapped does.
-    static func year(_ now: Date = Date()) -> Int {
-        let cal = Calendar.current
-        let y = cal.component(.year, from: now)
-        return cal.component(.month, from: now) == 12 ? y : y - 1
-    }
+    static func year(_ now: Date = Date()) -> Int { WrappedYear.year(now) }
 
     @MainActor
     static func read(_ year: Int) -> YVYearStats {
-        let cal = Calendar.current
-        let start = cal.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .distantPast
-        let end = cal.date(from: DateComponents(year: year + 1, month: 1, day: 1)) ?? .distantFuture
-        var byId: [String: Track] = [:]
-        for track in PlayHistory.tracks where byId[track.videoId] == nil { byId[track.videoId] = track }
-        var counts: [String: Int] = [:]
-        var artists: [String: Int] = [:]
-        var seconds = 0.0
-        for event in PlayHistory.events where event.at >= start && event.at < end {
-            guard let track = byId[event.videoId] else { continue }
-            counts[event.videoId, default: 0] += 1
-            seconds += max(track.duration, 0)
-            for name in track.artist.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) })
-                where !name.isEmpty {
-                artists[name, default: 0] += 1
-            }
-        }
-        let top = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-            .prefix(5)
-            .compactMap { pair in byId[pair.key].map { (track: $0, plays: pair.value) } }
-        return YVYearStats(year: year, top: top, minutes: Int(seconds / 60), songs: counts.count,
-                           artists: artists.count,
-                           topArtist: artists.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key)
+        let stats = WrappedStore.count(year: year)
+        return YVYearStats(year: year,
+                           top: stats.topSongs.prefix(5).map { (track: $0.track, plays: $0.plays) },
+                           minutes: stats.totalMinutes, songs: stats.uniqueSongs,
+                           artists: stats.uniqueArtists, topArtist: stats.topArtists.first?.name)
     }
 }
 
