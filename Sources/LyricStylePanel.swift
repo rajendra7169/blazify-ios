@@ -185,7 +185,7 @@ struct LyricPhotoRow: View {
                 .font(.system(size: 11, weight: .bold))
                 .tracking(1.5)
                 .foregroundStyle(Blaze.amber)
-            Text(String(format: String(localized: "Add up to %lld. A new one comes with every line."), PhotoSet.maxPhotos))
+            Text(String(format: String(localized: "Add up to %lld. They change on the song's beat."), PhotoSet.maxPhotos))
                 .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(0.7))
                 .padding(.top, 4)

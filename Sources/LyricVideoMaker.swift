@@ -137,19 +137,31 @@ enum LyricVideoMaker {
                      preview: @escaping (UIImage) -> Void = { _ in }) async throws -> URL {
         if let done = ready(data, spec: spec) { return done }
         progress(.song, 0)
-        let song = try await songFile(data.videoId)
-        let found = try? await beatsOf(data, song: song)
+        var song = try await songFile(data.videoId)
+        var found: [LyricBeat]
+        do {
+            found = try await beatsOf(data, song: song)
+        } catch {
+            // The copy on the phone could not be read: fetch the song afresh and read again.
+            song = try await songFile(data.videoId, fresh: true)
+            found = (try? await beatsOf(data, song: song)) ?? []
+        }
         progress(.song, 1)
         try Task.checkCancellation()
         let out = file(data, spec: spec)
         let picture = dir.appendingPathComponent(out.lastPathComponent + ".picture.mp4")
         try? FileManager.default.removeItem(at: picture)
-        try await encode(scene: LyricScenes.make(spec, data, beats: found ?? []), seconds: data.seconds, to: picture,
+        try await encode(scene: LyricScenes.make(spec, data, beats: found), seconds: data.seconds, to: picture,
                          progress: { progress(.drawing, $0) }, preview: preview)
         try Task.checkCancellation()
         let part = dir.appendingPathComponent(out.lastPathComponent + ".part.mp4")
         try? FileManager.default.removeItem(at: part)
-        try await mux(picture: picture, song: song, from: data.songStart, seconds: data.seconds, to: part)
+        do {
+            try await mux(picture: picture, song: song, from: data.songStart, seconds: data.seconds, to: part)
+        } catch {
+            try await mux(picture: picture, song: try await songFile(data.videoId, fresh: true),
+                          from: data.songStart, seconds: data.seconds, to: part)
+        }
         try? FileManager.default.removeItem(at: picture)
         try? FileManager.default.removeItem(at: out)
         try FileManager.default.moveItem(at: part, to: out)
@@ -246,7 +258,12 @@ enum LyricVideoMaker {
     /// previews change photos on the beat and Make has the sound waiting.
     @discardableResult
     static func prepare(_ data: LyricVideoData) async throws -> [LyricBeat] {
-        try await beatsOf(data, song: try await songFile(data.videoId))
+        do {
+            return try await beatsOf(data, song: try await songFile(data.videoId))
+        } catch {
+            // A kept copy with a hole in it: once more, from the song's address.
+            return try await beatsOf(data, song: try await songFile(data.videoId, fresh: true))
+        }
     }
 
     private static func beatsOf(_ data: LyricVideoData, song: URL) async throws -> [LyricBeat] {
@@ -263,15 +280,23 @@ enum LyricVideoMaker {
 
     /// The song as a file on the phone: a download, a kept copy, an imported file, or
     /// fetched once now and kept for the other looks.
-    private static func songFile(_ id: String) async throws -> URL {
+    private static func songFile(_ id: String, fresh: Bool = false) async throws -> URL {
+        let fetched = audioDir.appendingPathComponent("\(id).m4a")
+        if fresh {
+            try? FileManager.default.removeItem(at: fetched)
+            return try await download(id, to: fetched)
+        }
         let kept: URL? = await MainActor.run {
             Downloads.shared.localAudioURL(for: id)
                 ?? AudioCache.shared.cachedURL(for: id)
                 ?? LocalMusic.shared.localAudioURL(for: id)
         }
         if let kept { return kept }
-        let fetched = audioDir.appendingPathComponent("\(id).m4a")
         if FileManager.default.fileExists(atPath: fetched.path) { return fetched }
+        return try await download(id, to: fetched)
+    }
+
+    private static func download(_ id: String, to fetched: URL) async throws -> URL {
         guard let stream = await YouTube.streamURL(for: id) else { throw LyricVideoError.noSound }
         var req = URLRequest(url: stream.url)
         req.setValue(YouTube.visionUA, forHTTPHeaderField: "User-Agent")

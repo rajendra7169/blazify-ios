@@ -552,3 +552,6 @@
 "Drag the words to move them. Pinch or use A− and A+ to resize." = "शब्द तानेर सार्नुहोस्। आकार बदल्न पिन्च गर्नुहोस् वा A− र A+ थिच्नुहोस्।";
 "Smaller words" = "साना शब्द";
 "Bigger words" = "ठूला शब्द";
+
+/* Lyrics as a video: photos on the beat */
+"Add up to %lld. They change on the song's beat." = "%lld सम्म थप्नुहोस्। यी गीतको बिटमा बदलिन्छन्।";

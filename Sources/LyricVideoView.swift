@@ -289,6 +289,7 @@ private struct LyricVideoPick: View {
                         if session.look == .custom, let data = session.data {
                             LyricStylePanel(session: session, data: data)
                                 .padding(.top, 22)
+                                .id("panel")
                             LyricPhotoRow(session: session)
                                 .padding(.top, 20)
                         }
@@ -298,12 +299,12 @@ private struct LyricVideoPick: View {
                             .id("end")
                     }
                 }
-                // Picking Your style brings its photos and animations into view.
+                // Picking Your style scrolls its preview up to the top, whole, with the choices below it.
                 .onChange(of: session.look) {
                     guard session.look == .custom else { return }
                     Task {
-                        try? await Task.sleep(nanoseconds: 60_000_000)
-                        withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+                        try? await Task.sleep(nanoseconds: 80_000_000)
+                        withAnimation { proxy.scrollTo("panel", anchor: .top) }
                     }
                 }
             }
