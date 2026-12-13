@@ -283,10 +283,17 @@ struct WrappedBeatBars: View {
             let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
             Canvas { ctx, size in
                 let bar = size.width / 7
+                let level: Double = Double(now.level)
+                let pulse: Double = Double(now.pulse)
                 for i in 0..<4 {
-                    let wave = 0.5 + 0.5 * sin(t * (7 + Double(i) * 2.3) + Double(i) * 1.9)
-                    let v = min(max(0.18 + 0.55 * now.level * (0.55 + 0.45 * wave) + 0.35 * now.pulse, 0.15), 1)
-                    let h = size.height * v
+                    let n: Double = Double(i)
+                    let speed: Double = 7 + n * 2.3
+                    let phase: Double = t * speed + n * 1.9
+                    let wave: Double = 0.5 + 0.5 * sin(phase)
+                    let swing: Double = 0.55 + 0.45 * wave
+                    let raw: Double = 0.18 + 0.55 * level * swing + 0.35 * pulse
+                    let v: Double = min(max(raw, 0.15), 1)
+                    let h: CGFloat = size.height * CGFloat(v)
                     let rect = CGRect(x: CGFloat(i) * bar * 2, y: size.height - h, width: bar, height: h)
                     ctx.fill(Path(roundedRect: rect, cornerRadius: bar / 2), with: .color(palette.accent))
                 }
