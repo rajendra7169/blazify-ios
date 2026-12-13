@@ -22,6 +22,7 @@ struct SettingsView: View {
     @State private var showPrivacy = false
     @State private var showChangelog = false
     @State private var showReport = false
+    @State private var showWhatsNew = false
     @State private var showLyrics = false
     @State private var showPlayerSettings = false
     @State private var showStreams = false
@@ -39,7 +40,7 @@ struct SettingsView: View {
         let title: String
         let subtitle: String
         var action: Action = .none
-        enum Action { case none, account, downloads, storage, about, lookFeel, together, privacy, changelog, lyrics, player, streams, content, backup, integrations, appearance, equalizer, spatial, report }
+        enum Action { case none, account, downloads, storage, about, lookFeel, together, privacy, changelog, lyrics, player, streams, content, backup, integrations, appearance, equalizer, spatial, report, whatsNew }
     }
 
     private struct Group: Identifiable {
@@ -99,6 +100,8 @@ struct SettingsView: View {
             ]),
             Group(title: "About", rows: [
                 Row(icon: "info.circle", title: "About", subtitle: "Version and developer", action: .about),
+                Row(icon: "party.popper", title: "What's new",
+                    subtitle: "New features, each with a short demo", action: .whatsNew),
                 Row(icon: "newspaper", title: "Changelog", subtitle: "What's new in each release",
                     action: .changelog),
                 Row(icon: "ladybug", title: "Report a problem",
@@ -270,6 +273,11 @@ struct SettingsView: View {
             // leave without them having seen it first.
             Text("Describe what happened and it goes with the details below, so nobody has to ask which version you are on.\n\n" + BugReport.details())
         }
+        .sheet(isPresented: $showWhatsNew) {
+            WhatsNewScreen()
+                .preferredColorScheme(theme.preferredColorScheme)
+                .environment(\.palette, Palette(dark: theme.resolvedDark))
+        }
         .sheet(isPresented: $showChangelog) {
             ChangelogView()
                 .settingsMiniPlayer(player)
@@ -435,6 +443,7 @@ struct SettingsView: View {
             case .storage: showStorage = true
             case .about: showAbout = true
             case .report: showReport = true
+            case .whatsNew: showWhatsNew = true
             case .lookFeel: showLookFeel = true
             case .together: showTogether = true
             case .privacy: showPrivacy = true

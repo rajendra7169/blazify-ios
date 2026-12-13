@@ -695,3 +695,33 @@
 "The song's own video plays behind the player, muted and in step." = "The song's own video plays behind the player, muted and in step.";
 "*Cast* to your TV" = "*Cast* to your TV";
 "Send the music to a Chromecast or Google TV from the player." = "Send the music to a Chromecast or Google TV from the player.";
+
+/* What's new: the page, the popup and the words inside the demos */
+"What's new" = "What's new";
+"New features, each with a short demo" = "New features, each with a short demo";
+"What's new in %@" = "What's new in %@";
+"New in this version" = "New in this version";
+"What Blazify can do" = "What Blazify can do";
+"See all features" = "See all features";
+"Show fewer" = "Show fewer";
+"Full release notes" = "Full release notes";
+"Skip" = "Skip";
+"See more" = "See more";
+"New" = "New";
+"Improved" = "Improved";
+"Fixed" = "Fixed";
+"%lld of %lld" = "%lld of %lld";
+"Sleep timer" = "Sleep timer";
+"Downloaded" = "Downloaded";
+"Search" = "Search";
+"Listening…" = "Listening…";
+"Search songs on this phone…" = "Search songs on this phone…";
+"No connection. Showing songs that play offline: downloaded, cached and on this device." = "No connection. Showing songs that play offline: downloaded, cached and on this device.";
+"Trending" = "Trending";
+"Similar songs" = "Similar songs";
+"Accounts" = "Accounts";
+"Listeners" = "Listeners";
+"Folders" = "Folders";
+"Cast" = "Cast";
+"For you" = "For you";
+"Equaliser" = "Equaliser";

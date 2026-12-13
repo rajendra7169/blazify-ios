@@ -695,3 +695,33 @@
 "The song's own video plays behind the player, muted and in step." = "गीतको आफ्नै भिडियो प्लेयरपछाडि, आवाज बिना र तालमै बज्छ।";
 "*Cast* to your TV" = "आफ्नो टिभीमा *कास्ट गर्नुहोस्*";
 "Send the music to a Chromecast or Google TV from the player." = "प्लेयरबाट सङ्गीत Chromecast वा Google TV मा पठाउनुहोस्।";
+
+/* What's new: the page, the popup and the words inside the demos */
+"What's new" = "नयाँ के छ";
+"New features, each with a short demo" = "नयाँ सुविधाहरू, हरेकसँग छोटो डेमो";
+"What's new in %@" = "%@ मा नयाँ के छ";
+"New in this version" = "यो संस्करणमा नयाँ";
+"What Blazify can do" = "Blazify ले के-के गर्न सक्छ";
+"See all features" = "सबै सुविधा हेर्नुहोस्";
+"Show fewer" = "थोरै देखाउनुहोस्";
+"Full release notes" = "पूरा रिलिज नोट्स";
+"Skip" = "छोड्नुहोस्";
+"See more" = "थप हेर्नुहोस्";
+"New" = "नयाँ";
+"Improved" = "सुधारिएको";
+"Fixed" = "ठीक गरिएको";
+"%lld of %lld" = "%2$lld मध्ये %1$lld";
+"Sleep timer" = "स्लिप टाइमर";
+"Downloaded" = "डाउनलोड गरिएको";
+"Search" = "खोज्नुहोस्";
+"Listening…" = "सुन्दैछ…";
+"Search songs on this phone…" = "यो फोनमा गीत खोज्नुहोस्…";
+"No connection. Showing songs that play offline: downloaded, cached and on this device." = "जडान छैन। अफलाइन बज्ने गीत देखाइँदैछ: डाउनलोड गरिएका, क्यास गरिएका र यो डिभाइसमा भएका।";
+"Trending" = "ट्रेन्डिङ";
+"Similar songs" = "मिल्दाजुल्दा गीत";
+"Accounts" = "खाताहरू";
+"Listeners" = "श्रोताहरू";
+"Folders" = "फोल्डरहरू";
+"Cast" = "कास्ट";
+"For you" = "तपाईंका लागि";
+"Equaliser" = "इक्वलाइजर";
