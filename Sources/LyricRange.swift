@@ -135,7 +135,9 @@ struct LyricRangePanel: View {
 
     private func slide(_ by: Double) {
         let length = to - from
-        let f = min(max(from + by, 0), songLength - length)
+        // A kept part longer than the song as known here (its length unknown) must not push the
+        // start below 0.
+        let f = min(max(from + by, 0), max(songLength - length, 0))
         from = f
         to = f + length
     }
@@ -159,7 +161,10 @@ struct LyricRangePanel: View {
         switch grab {
         // Kept 5–60 s after sticking to a line.
         case .start: commit(min(max(snapStart(from), to - ClipEdits.rangeMax), to - ClipEdits.rangeMin), to)
-        case .end: commit(from, min(max(snapEnd(to), from + ClipEdits.rangeMin), min(songLength, from + ClipEdits.rangeMax)))
+        case .end:
+            // Never a bound below the lowest, even for a start near the song's known end.
+            let lo = from + ClipEdits.rangeMin
+            commit(from, min(max(snapEnd(to), lo), max(lo, min(songLength, from + ClipEdits.rangeMax))))
         case .both: commit(from, to)
         }
     }

@@ -268,20 +268,25 @@ final class LyricVideoSession: ObservableObject {
     private func scheduleAhead() {
         ahead?.cancel()
         let want = spec
-        guard let d = data, step == .pick, !made.contains(want.id) else { return }
+        guard let d = data, step == .pick else { return }
         ahead = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             guard let self, !Task.isCancelled else { return }
+            // Also when the look picked is already made, so one left behind never holds the work.
             for (id, r) in self.renders where id != want.id && r.isActive && r.progress < 0.6 {
                 r.task?.cancel()
                 self.renders[id] = nil
             }
+            if self.made.contains(want.id) { return }
             _ = self.render(d, want)
         }
     }
 
     func render(_ d: LyricVideoData, _ sp: LyricSpec) -> LyricRender {
-        if let r = renders[sp.id], !r.failed, r.task != nil { return r }
+        // A finished one is kept only while its file is: tidying after a newer video may have
+        // deleted it.
+        if let r = renders[sp.id], !r.failed, r.task != nil,
+           r.file.map({ FileManager.default.fileExists(atPath: $0.path) }) ?? true { return r }
         let r = LyricRender(spec: sp)
         r.task = Task.detached(priority: .userInitiated) {
             try await LyricVideoMaker.make(d, spec: sp, progress: { ph, p in

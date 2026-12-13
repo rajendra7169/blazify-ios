@@ -197,7 +197,9 @@ struct LyricLivePreview: View {
     /// The smaller and bigger buttons' middles: under the box, or over it when there is no room.
     private func buttons(_ r: CGRect, _ size: CGSize) -> (CGPoint, CGPoint) {
         let y = r.maxY + btnOff + btnR <= size.height ? r.maxY + btnOff : max(r.minY - btnOff, btnR)
-        let cx = min(max(r.midX, btnGap + btnR), size.width - btnGap - btnR)
+        // A preview narrower than both buttons just centres them.
+        let lo = btnGap + btnR
+        let cx = size.width > 2 * lo ? min(max(r.midX, lo), size.width - lo) : size.width / 2
         return (CGPoint(x: cx - btnGap, y: y), CGPoint(x: cx + btnGap, y: y))
     }
 
