@@ -1552,7 +1552,7 @@ final class Player: ObservableObject {
     /// Returns whether it is being attempted, so the caller knows not to report
     /// a failure yet.
     @discardableResult
-    private func reopen() -> Bool {
+    func reopen() -> Bool {
         guard let track = current else { return false }
         if reopenFor != track.videoId {
             reopenFor = track.videoId
@@ -1673,6 +1673,8 @@ final class Player: ObservableObject {
         // actually doing. Anything that pauses us — an interruption, a route
         // change, a stall — now moves the icon too.
         attachObservers(to: p)
+        // Not left "playing" in silence on a dead connection (SilentWait.swift).
+        watchSilentStart(on: p)
         // A session restored from disk resumes at its saved position, paused —
         // opening the app should never start music on its own.
         let target = current?.videoId == resumeVideoId ? resumePosition : 0
@@ -2120,6 +2122,8 @@ final class Player: ObservableObject {
         } else {
             avPlayer.play()
             avPlayer.rate = Float(PlaybackPrefs.shared.speed)
+            // A press of play is a fresh try: watched afresh (SilentWait.swift).
+            watchSilentStart(on: avPlayer)
         }
         isPlaying.toggle()
         updateNowPlaying()
@@ -2456,7 +2460,7 @@ final class Player: ObservableObject {
     /// Pausing is not enough when the song it belongs to is gone — a pause can
     /// be undone by any play button on the phone, and it would start the wrong
     /// song.
-    private func discardPlayer() {
+    func discardPlayer() {
         removeTimeObserver()
         statusObs = nil
         rateObs = nil

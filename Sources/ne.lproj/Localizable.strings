@@ -798,3 +798,5 @@
 "The Wrapped button on the greeting card opens your year, and closing the Wrapped card now asks first." = "अभिवादन कार्डको Wrapped बटनले तपाईंको वर्ष खोल्छ, र Wrapped कार्ड बन्द गर्नुअघि अब सोधिन्छ।";
 "Library fits *long words*" = "लाइब्रेरीमा *लामा शब्द* पनि अटाउँछन्";
 "In Hindi and other long languages, on narrow phones and with large text, the Import button shortens to fit beside the title." = "हिन्दी र लामा शब्द भएका अरू भाषामा, साँघुरा फोनमा र ठूला अक्षरसँग, इम्पोर्ट बटन शीर्षकको छेउमा अटाउन छोटो हुन्छ।";
+/* Playback: a song waiting on a dead connection */
+"No network connection" = "नेटवर्क जडान छैन";
