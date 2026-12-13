@@ -624,3 +624,7 @@
 "Sound" = "आवाज़";
 "Size" = "आकार";
 "Close tool" = "टूल बंद करें";
+
+/* Lyrics as a video: simpler tools */
+"Text" = "टेक्स्ट";
+"Fix lyrics" = "बोल ठीक करें";

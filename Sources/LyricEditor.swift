@@ -5,18 +5,18 @@ import UIKit
 /// Blazify Project (C) 2026
 /// Licensed under GPL-3.0
 
-/// The lyric video editor's tools: Your style's own (animation, font, colour, effect, photos,
-/// shape) and the ones every look has (length, timing, words).
+/// The lyric video editor's tools: Your style's own (text, photos, shape) and the ones every look
+/// has (length, fix lyrics).
 
-/// The tools in the bar at the foot, CapCut style: Looks first, then the six that belong to Your
-/// style (Photos has Animation and Photos of them), then the ones every look has, Sound last.
+/// The tools in the bar at the foot, CapCut style, kept few so nothing scrolls: Looks first, then
+/// Text, Photos and Shape (Your style; Photos has Text and Photos), then the ones every look has.
 enum LyricTool: String, CaseIterable, Identifiable {
-    case look, animation, font, colour, effect, photos, shape, length, timing, words, sound
+    case look, text, photos, shape, length, fix, sound
 
     var id: String { rawValue }
 
     /// Photos has this one too.
-    var photo: Bool { self == .animation || self == .photos }
+    var photo: Bool { self == .text || self == .photos }
 
     /// The tools a look has.
     static func of(_ look: LyricVideoLook) -> [LyricTool] {
@@ -31,31 +31,46 @@ enum LyricTool: String, CaseIterable, Identifiable {
 
     var custom: Bool {
         switch self {
-        case .animation, .font, .colour, .effect, .photos, .shape: return true
-        case .look, .length, .timing, .words, .sound: return false
+        case .text, .photos, .shape: return true
+        case .look, .length, .fix, .sound: return false
         }
     }
 
     var icon: String {
         switch self {
         case .look: return "square.grid.2x2"
-        case .sound: return "speaker.wave.2"
-        case .animation: return "play.rectangle"
-        case .font: return "textformat"
-        case .colour: return "paintpalette"
-        case .effect: return "sparkles"
+        case .text: return "textformat"
         case .photos: return "photo.on.rectangle"
         case .shape: return "crop"
         case .length: return "timer"
-        case .timing: return "arrow.left.and.right"
-        case .words: return "pencil"
+        case .fix: return "pencil"
+        case .sound: return "speaker.wave.2"
         }
     }
 
     var label: String {
         switch self {
         case .look: return String(localized: "Looks")
+        case .text: return String(localized: "Text")
+        case .photos: return String(localized: "Photos")
+        case .shape: return String(localized: "Shape")
+        case .length: return String(localized: "Length")
+        case .fix: return String(localized: "Fix lyrics")
         case .sound: return String(localized: "Sound")
+        }
+    }
+}
+
+/// What a panel shows; Text has the first four as tabs, Fix lyrics the last two one above the other.
+enum LyricPart: String, CaseIterable, Identifiable {
+    case animation, font, colour, effect, photos, shape, length, timing, words
+
+    var id: String { rawValue }
+
+    static let textTabs: [LyricPart] = [.animation, .font, .colour, .effect]
+
+    var label: String {
+        switch self {
         case .animation: return String(localized: "Animation")
         case .font: return String(localized: "Font")
         case .colour: return String(localized: "Colour")
@@ -207,11 +222,65 @@ struct LyricToolPanel: View {
     let data: LyricVideoData
     let tool: LyricTool
 
+    @State private var tab: LyricPart = .animation
+
     private var text: TextLook { session.text }
 
+    /// Text keeps its four parts in tabs (Photos has only Animation, so no tabs); Fix lyrics has
+    /// the timing above the lines.
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             switch tool {
+            case .text:
+                if session.look == .photos {
+                    part(.animation)
+                } else {
+                    tabs
+                    part(tab).padding(.top, 14)
+                }
+            case .photos: part(.photos)
+            case .shape: part(.shape)
+            case .length: part(.length)
+            case .fix:
+                LyricLabel(text: String(localized: "Timing"))
+                part(.timing).padding(.top, 10)
+                LyricLabel(text: String(localized: "Words")).padding(.top, 18)
+                part(.words).padding(.top, 10)
+            // Looks and Sound are laid out by the screen.
+            case .look, .sound: EmptyView()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Tabs across the panel: the open one in the theme colour with a bar under it.
+    private var tabs: some View {
+        HStack(spacing: 0) {
+            ForEach(LyricPart.textTabs) { p in
+                let on = p == tab
+                Button { tab = p } label: {
+                    VStack(spacing: 6) {
+                        Text(p.label)
+                            .font(.system(size: 14, weight: on ? .bold : .medium))
+                            .foregroundStyle(on ? palette.accent : palette.onSurfaceVariant)
+                            .lineLimit(1)
+                        Capsule()
+                            .fill(on ? palette.accent : Color.clear)
+                            .frame(width: 28, height: 3)
+                    }
+                    .padding(.top, 6)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func part(_ p: LyricPart) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            switch p {
             case .animation: animation
             case .font: fonts
             case .colour: colours
@@ -221,8 +290,6 @@ struct LyricToolPanel: View {
             case .length: lengths
             case .timing: timing
             case .words: LyricWordsPanel(session: session, data: data)
-            // Looks and Sound are laid out by the screen.
-            case .look, .sound: EmptyView()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,7 +402,8 @@ struct LyricToolPanel: View {
     private var lengths: some View {
         VStack(alignment: .leading, spacing: 10) {
             LyricChips {
-                ForEach(ClipLength.allCases) { l in
+                // Opened from the lyrics screen's button there are no picked lines to offer.
+                ForEach(ClipLength.allCases.filter { !(session.request.direct && $0 == .picked) }) { l in
                     let name: String = {
                         switch l {
                         case .picked: return String(localized: "Lines you picked")

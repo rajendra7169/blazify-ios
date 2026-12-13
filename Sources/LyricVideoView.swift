@@ -241,8 +241,7 @@ private struct LyricVideoPick: View {
             HStack(spacing: 10) {
                 ForEach(LyricVideoLook.allCases) { l in
                     let sp = session.specOf(l)
-                    LyricLookCard(look: l, preview: session.previews[sp.id], selected: l == session.look,
-                                  ready: session.made.contains(sp.id), render: session.renders[sp.id]) {
+                    LyricLookCard(look: l, preview: session.previews[sp.id], selected: l == session.look) {
                         session.choose(l)
                     }
                     .frame(width: width)
@@ -327,62 +326,32 @@ private struct LyricLookCard: View {
     let look: LyricVideoLook
     let preview: UIImage?
     let selected: Bool
-    let ready: Bool
-    let render: LyricRender?
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
-            VStack(spacing: 8) {
-                ZStack(alignment: .topTrailing) {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(palette.surfaceHigh)
-                        .aspectRatio(9.0 / 16.0, contentMode: .fit)
-                        .overlay {
-                            if let preview {
-                                Image(uiImage: preview).resizable().scaledToFill()
-                            } else {
-                                ProgressView()
-                            }
+            VStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(palette.surfaceHigh)
+                    .aspectRatio(9.0 / 16.0, contentMode: .fit)
+                    .overlay {
+                        if let preview {
+                            Image(uiImage: preview).resizable().scaledToFill()
+                        } else {
+                            ProgressView()
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14)
-                            .stroke(selected ? palette.accent : palette.onSurfaceVariant.opacity(0.2),
-                                    lineWidth: selected ? 2.5 : 1))
-                    if ready {
-                        Text("Ready")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(palette.onAccent)
-                            .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(palette.accent, in: Capsule())
-                            .padding(6)
                     }
-                }
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14)
+                        .stroke(selected ? palette.accent : palette.onSurfaceVariant.opacity(0.2),
+                                lineWidth: selected ? 2.5 : 1))
                 Text(look.name)
-                    .font(.system(size: 14, weight: selected ? .bold : .medium))
+                    .font(.system(size: 13, weight: selected ? .bold : .medium))
                     .foregroundStyle(selected ? palette.accent : palette.onSurface)
                     .lineLimit(1)
-                Group {
-                    if let render, !ready, render.isActive {
-                        LyricRenderBar(render: render)
-                    } else {
-                        Color.clear
-                    }
-                }
-                .frame(height: 4)
-                .padding(.horizontal, 12)
             }
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct LyricRenderBar: View {
-    @Environment(\.palette) private var palette
-    @ObservedObject var render: LyricRender
-
-    var body: some View {
-        ProgressView(value: render.progress).tint(palette.accent)
     }
 }
 
