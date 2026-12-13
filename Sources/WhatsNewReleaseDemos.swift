@@ -601,13 +601,20 @@ extension WhatsNewDemos {
         let shown = demoEase(demoSeg(t, 0.28, 0.40)) * reset
         // Copied: the note that nothing else is needed; the lines under it step aside.
         let toast = demoSeg(t, 0.64, 0.68) * (1 - demoSeg(t, 0.90, 0.94))
-        for (i, line) in details.enumerated() {
-            let a = demoSeg(shown, CGFloat(i) * 0.25, CGFloat(i) * 0.25 + 0.5) * (1 - toast)
-            ctx.wnText(line, 12, y + 22 + CGFloat(i) * 8.5, 6.5, c.inkSoft.wnFade(a), maxWidth: 160)
-        }
-
-        // The ways to send it.
+        // The ways to send it sit at a fixed height. Languages with long choices wrap them onto a
+        // third row, so the report lines start closer and only those that fit are drawn, instead
+        // of running into Copy.
         let ay: CGFloat = 112
+        let lineH: CGFloat = 8.5
+        let roomEnd = ay - 2
+        let glyphH: CGFloat = 7.5
+        let linesTop = y + 22 + glyphH <= roomEnd ? y + 22 : y + 19
+        for (i, line) in details.enumerated() {
+            let ly = linesTop + CGFloat(i) * lineH
+            if ly + glyphH > roomEnd { continue }
+            let a = demoSeg(shown, CGFloat(i) * 0.25, CGFloat(i) * 0.25 + 0.5) * (1 - toast)
+            ctx.wnText(line, 12, ly, 6.5, c.inkSoft.wnFade(a), maxWidth: 160)
+        }
         let cp = demoPress(demoSeg(t, 0.58, 0.64))
         if cp > 0 {
             ctx.wnPill(c.accent.wnFade(0.12 * cp), 8, ay - 3, ctx.wnTextWidth(copy, 8, bold: true) + 10, 15, radius: 4)
