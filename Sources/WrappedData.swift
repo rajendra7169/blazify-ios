@@ -263,8 +263,9 @@ final class WrappedStore: ObservableObject {
         guard let top = songs.first else { return [:] }
         var map: [WrappedPageKind: String] = [:]
 
-        // Intro: a random song from the top 6–30.
-        let intro = (songs.count > 5 ? songs[5...].randomElement() : nil)?.id ?? songs.last?.id ?? top.id
+        // Intro: a random song from the top 6–30. With fewer than six songs in the year there is
+        // no such pool, and the last song there is opens instead.
+        let intro = songs.dropFirst(5).randomElement()?.id ?? songs.last?.id ?? top.id
         map[.welcome] = intro
         map[.minutesTease] = intro
         map[.minutesReveal] = intro
@@ -297,7 +298,8 @@ final class WrappedStore: ObservableObject {
         map[.top5Artists] = artistSong
 
         // The end: one of the top 3–5, and the last page closes on the year's own number one.
-        let end = (songs.count >= 5 ? songs[2..<5].randomElement() : nil)?.id ?? songs[min(2, songs.count - 1)].id
+        // With fewer than five songs, from the ones there are past the top two, else the last one.
+        let end = songs.dropFirst(2).prefix(3).randomElement()?.id ?? songs.last?.id ?? top.id
         map[.playlist] = end
         map[.conclusion] = top.id
         return map
