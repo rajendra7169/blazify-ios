@@ -782,3 +782,7 @@
 "One tap says what went wrong, and the report carries what is needed to fix it, nothing private." = "एक ट्यापले के बिग्रियो भन्छ, र रिपोर्टमा ठीक गर्न चाहिने जानकारी हुन्छ, निजी केही हुँदैन।";
 "*Fewer stops*, more music" = "*कम रोकावट*, धेरै सङ्गीत";
 "Downloads keep their covers offline, damaged copies are fetched again, and quick taps no longer stop a song." = "डाउनलोड गरिएका गीतले अफलाइनमा पनि आफ्नो कभर राख्छन्, बिग्रिएका प्रति फेरि ल्याइन्छन्, र छिटो-छिटो ट्याप गर्दा अब गीत रोकिँदैन।";
+
+/* What's new in 0.7.0: lyrics as a video */
+"Lyrics as a *video*" = "गीतका शब्द अब *भिडियोमा*";
+"Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them." = "गीतका शब्दमा भिडियो बनाउनुहोस् थिच्नुहोस्, भाग छान्नुहोस्, अनि शब्द सजाउनुहोस् वा आफ्ना फोटोमा राख्नुहोस्। सार्न वा आकार बदल्न शब्दमा ट्याप गर्नुहोस्।";

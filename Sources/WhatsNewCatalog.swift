@@ -64,6 +64,10 @@ enum WhatsNewCatalog {
     /// Newest first.
     static let releases: [WhatsNewRelease] = [
         WhatsNewRelease(version: "0.7.0", entries: [
+            WhatsNewEntry(id: "lyric_video",
+                          heading: "Lyrics as a *video*",
+                          description: "Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them.",
+                          demo: .tapIcon, icon: "film"),
             WhatsNewEntry(id: "wrapped",
                           heading: "Your year, *Wrapped*",
                           description: "Your top songs play as one flowing mix and every page moves with the beat. Open it from the card on Home.",
@@ -76,14 +80,14 @@ enum WhatsNewCatalog {
                           heading: "A new *Blaze Together*",
                           description: "Host or join in one switch, paste a code or link, and see who is listening at a glance.",
                           demo: .together, icon: "person.3", kind: .improved),
-            WhatsNewEntry(id: "report_problem",
-                          heading: "Reports that *explain themselves*",
-                          description: "One tap says what went wrong, and the report carries what is needed to fix it, nothing private.",
-                          demo: .tapIcon, icon: "ladybug", kind: .improved),
             WhatsNewEntry(id: "fewer_stops",
                           heading: "*Fewer stops*, more music",
                           description: "Downloads keep their covers offline, damaged copies are fetched again, and quick taps no longer stop a song.",
                           demo: .keepsPlaying, icon: "music.note.list", kind: .fixed),
+            WhatsNewEntry(id: "report_problem",
+                          heading: "Reports that *explain themselves*",
+                          description: "One tap says what went wrong, and the report carries what is needed to fix it, nothing private.",
+                          demo: .tapIcon, icon: "ladybug", kind: .improved),
         ]),
         WhatsNewRelease(version: "0.6.0", entries: [
             WhatsNewEntry(id: "spatial_sound",

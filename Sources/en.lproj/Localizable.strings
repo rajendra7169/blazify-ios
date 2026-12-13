@@ -782,3 +782,7 @@
 "One tap says what went wrong, and the report carries what is needed to fix it, nothing private." = "One tap says what went wrong, and the report carries what is needed to fix it, nothing private.";
 "*Fewer stops*, more music" = "*Fewer stops*, more music";
 "Downloads keep their covers offline, damaged copies are fetched again, and quick taps no longer stop a song." = "Downloads keep their covers offline, damaged copies are fetched again, and quick taps no longer stop a song.";
+
+/* What's new in 0.7.0: lyrics as a video */
+"Lyrics as a *video*" = "Lyrics as a *video*";
+"Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them." = "Tap Make video on the lyrics, choose the part, then style the words or set them on your photos. Tap the words to move or resize them.";
