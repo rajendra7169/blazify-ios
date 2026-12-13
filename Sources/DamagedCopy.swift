@@ -20,12 +20,15 @@ extension Player {
     /// Called when the audio at `url` failed: if it was the song cache's copy
     /// of the song playing, and this song has not had its fresh fetch yet, the
     /// copy goes. The caller then fetches the song afresh (`reopen`).
-    func dropDamagedCopy(at url: URL) {
+    /// `error` is what the phone's player said, so the log says what the fresh
+    /// fetch was after.
+    func dropDamagedCopy(at url: URL, error: NSError? = nil) {
         guard url.isFileURL, let id = current?.videoId, !id.isEmpty,
               let kept = AudioCache.shared.cachedURL(for: id),
               kept.standardizedFileURL.path == url.standardizedFileURL.path,
               DamagedCopy.retried.insert(id).inserted else { return }
-        VideoArtLog.note("damaged copy of \(id): thrown away, fetching it fresh")
+        let why = error.map { "\($0.domain) \($0.code)" } ?? "unreadable audio"
+        VideoArtLog.note("damaged copy of \(id) (\(why)): thrown away, fetching it fresh after a damaged copy")
         AudioCache.shared.remove(id)
     }
 }

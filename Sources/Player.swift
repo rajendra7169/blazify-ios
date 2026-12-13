@@ -1624,7 +1624,7 @@ final class Player: ObservableObject {
                     if let url = (item.asset as? AVURLAsset)?.url {
                         YouTube.streamFailed(url)
                         // A damaged saved copy goes before the fresh fetch (DamagedCopy.swift).
-                        self.dropDamagedCopy(at: url)
+                        self.dropDamagedCopy(at: url, error: item.error as NSError?)
                     }
                     if self.reopen() { return }
                     self.songFailed(item.error?.localizedDescription ?? "Playback failed", auto: false)
