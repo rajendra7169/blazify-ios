@@ -1621,7 +1621,11 @@ final class Player: ObservableObject {
                     // saves: they are the only ones that outlast one connection.
                     // The source that gave the refused link is asked last next
                     // time, so the new link comes from a different one.
-                    if let url = (item.asset as? AVURLAsset)?.url { YouTube.streamFailed(url) }
+                    if let url = (item.asset as? AVURLAsset)?.url {
+                        YouTube.streamFailed(url)
+                        // A damaged saved copy goes before the fresh fetch (DamagedCopy.swift).
+                        self.dropDamagedCopy(at: url)
+                    }
                     if self.reopen() { return }
                     self.songFailed(item.error?.localizedDescription ?? "Playback failed", auto: false)
                 default: break
