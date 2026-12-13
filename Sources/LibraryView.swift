@@ -128,7 +128,7 @@ struct LibraryView: View {
                     // Every app a playlist can come from, so it is plain at a glance
                     // what can be brought in.
                     ImportLogoStack(size: 18, ring: palette.surfaceHigh)
-                    Text("Import")
+                    Text("Import playlist")
                         .font(.blaze(13, .semibold))
                         .foregroundStyle(palette.onSurface)
                         .lineLimit(1)

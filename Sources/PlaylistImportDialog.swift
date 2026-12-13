@@ -57,6 +57,10 @@ struct PlaylistImportDialog: View {
     @State private var outcome: SpotifyImport.Outcome?
     @State private var failure: String?
     @State private var working: ImportSource?
+    /// The card's contents at their own height, so the card is never taller than
+    /// them but can shrink to the room above the keyboard and scroll instead.
+    @State private var contentHeight: CGFloat = 0
+    @State private var fieldFocused = false
 
     /// Held apart from the presentation so the scrim and the card can fade in
     /// after the cover itself is up: a cover slides in from the bottom, which is
@@ -72,28 +76,23 @@ struct PlaylistImportDialog: View {
                 .onTapGesture { if !running { close() } }
 
             VStack(spacing: 12) {
-                if let from = working, running || outcome != nil {
-                    ImportTravellingSongs(
-                        source: from,
-                        running: running,
-                        finished: outcome != nil,
-                        fraction: total > 0 ? Double(done) / Double(total) : 0)
-                } else {
-                    ImportLogoStack(size: 40, ring: palette.surfaceHigh)
-                        .padding(.top, 4)
-                }
-
-                Text("Import playlist")
-                    .font(.blaze(22, .bold))
-                    .foregroundStyle(palette.onSurface)
-                    .multilineTextAlignment(.center)
-
-                if let result = outcome {
-                    finished(result)
-                } else if running {
-                    progress
-                } else {
-                    form
+                // A card slides up whole when the keyboard opens, which leaves a field low
+                // in the list half under it once typing starts. Held to the room above the
+                // keyboard, the list scrolls instead, so the open app's field stays in sight.
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        contents
+                            .background(GeometryReader { geo in
+                                Color.clear.preference(key: ImportContentHeight.self, value: geo.size.height)
+                            })
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: contentHeight > 0 ? contentHeight : nil)
+                    .onPreferenceChange(ImportContentHeight.self) { contentHeight = $0 }
+                    .onChange(of: fieldFocused) { if fieldFocused { reveal(proxy) } }
+                    // Typing scrolls only far enough for the cursor, which can leave the hint
+                    // under the keyboard; each change brings the whole open part back.
+                    .onChange(of: link) { if fieldFocused { reveal(proxy, tries: 1) } }
                 }
 
                 buttons.padding(.top, 2)
@@ -110,6 +109,45 @@ struct PlaylistImportDialog: View {
         .presentationBackground(.clear)
         .onAppear {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { shown = true }
+        }
+    }
+
+    private var contents: some View {
+        VStack(spacing: 12) {
+            if let from = working, running || outcome != nil {
+                ImportTravellingSongs(
+                    source: from,
+                    running: running,
+                    finished: outcome != nil,
+                    fraction: total > 0 ? Double(done) / Double(total) : 0)
+            } else {
+                ImportLogoStack(size: 40, ring: palette.surfaceHigh)
+                    .padding(.top, 4)
+            }
+
+            Text("Import playlist")
+                .font(.blaze(22, .bold))
+                .foregroundStyle(palette.onSurface)
+                .multilineTextAlignment(.center)
+
+            if let result = outcome {
+                finished(result)
+            } else if running {
+                progress
+            } else {
+                form
+            }
+        }
+    }
+
+    /// Scrolls the open app's field, button and hint above the keyboard. The tries spread
+    /// over the keyboard's slide-in, as the card only shrinks once it is up.
+    private func reveal(_ proxy: ScrollViewProxy, tries: Int = 4) {
+        guard let open = picked else { return }
+        for attempt in 1...tries {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15 * Double(attempt)) {
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(open, anchor: .bottom) }
+            }
         }
     }
 
@@ -135,6 +173,7 @@ struct PlaylistImportDialog: View {
                         link: $link,
                         failure: picked == source ? failure : nil,
                         canImport: auth.isLoggedIn,
+                        focused: $fieldFocused,
                         onTap: {
                             withAnimation(.easeInOut(duration: 0.22)) {
                                 picked = picked == source ? nil : source
@@ -142,6 +181,7 @@ struct PlaylistImportDialog: View {
                             failure = nil
                         },
                         onImport: { start(source) })
+                    .id(source)
                 }
             }
         }
@@ -255,6 +295,7 @@ private struct ImportSourceRow: View {
     @Binding var link: String
     let failure: String?
     let canImport: Bool
+    @Binding var focused: Bool
     let onTap: () -> Void
     let onImport: () -> Void
 
@@ -284,7 +325,7 @@ private struct ImportSourceRow: View {
             if open {
                 VStack(alignment: .leading, spacing: 8) {
                     ImportLinkField(link: $link, failed: failure != nil,
-                                    enabled: canImport, onImport: onImport)
+                                    enabled: canImport, focused: $focused, onImport: onImport)
                     if let failure {
                         Text(verbatim: failure)
                             .font(.blaze(12))
@@ -306,15 +347,18 @@ private struct ImportSourceRow: View {
 }
 
 /// The link field and the Import button as one connected pair: each keeps a round outer end
-/// and a nearly square inner edge, with a thin gap between them.
+/// and a nearly square inner edge, with a thin gap between them. Slim, so it reads as one line.
 struct ImportLinkField: View {
     @Environment(\.palette) private var palette
     @Binding var link: String
     let failed: Bool
     var enabled = true
+    @Binding var focused: Bool
     let onImport: () -> Void
 
-    private let height: CGFloat = 56
+    @FocusState private var editing: Bool
+
+    private let height: CGFloat = 44
     private let inner: CGFloat = 6
 
     var body: some View {
@@ -330,19 +374,21 @@ struct ImportLinkField: View {
         HStack(spacing: 3) {
             HStack(spacing: 8) {
                 Image(systemName: "link")
-                    .font(.system(size: 15))
+                    .font(.system(size: 14))
                     .foregroundStyle(palette.onSurfaceVariant)
                 TextField("Paste the link", text: $link)
+                    .focused($editing)
+                    .onChange(of: editing) { focused = editing }
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
                     .submitLabel(.go)
                     .onSubmit { if usable { onImport() } }
-                    .font(.blaze(16))
+                    .font(.blaze(14))
                     .foregroundStyle(palette.onSurface)
                     .tint(palette.accent)
             }
-            .padding(.leading, 16)
+            .padding(.leading, 14)
             .padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(palette.onSurface.opacity(0.10), in: fieldShape)
@@ -350,9 +396,9 @@ struct ImportLinkField: View {
 
             Button(action: onImport) {
                 Text("Import")
-                    .font(.blaze(15, .semibold))
+                    .font(.blaze(14, .semibold))
                     .foregroundStyle(usable ? palette.onAccent : palette.onSurfaceVariant.opacity(0.6))
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 16)
                     .frame(maxHeight: .infinity)
                     .background(usable ? palette.accent : palette.onSurface.opacity(0.10), in: buttonShape)
             }
@@ -454,5 +500,13 @@ private struct ImportTravellingSongs: View {
             content()
         }
         .frame(width: size, height: size)
+    }
+}
+
+/// The height of the import card's contents, read where they are drawn.
+private struct ImportContentHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
