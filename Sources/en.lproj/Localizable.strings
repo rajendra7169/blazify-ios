@@ -663,8 +663,8 @@
 "It finds your downloaded, cached and local songs by title, artist or album." = "It finds your downloaded, cached and local songs by title, artist or album.";
 "*Trending* follows your country" = "*Trending* follows your country";
 "Charts and a new shelf on Home show what is popular where you live." = "Charts and a new shelf on Home show what is popular where you live.";
-"Music *keeps playing* when a list ends" = "Music *keeps playing* when a list ends";
-"Similar songs join the queue when an album or playlist runs out." = "Similar songs join the queue when an album or playlist runs out.";
+"Up next *matches your mood*" = "Up next *matches your mood*";
+"A song from Home is followed by more in its language and style, and music keeps playing when a list ends." = "A song from Home is followed by more in its language and style, and music keeps playing when a list ends.";
 "*Video Art* finds the real music video" = "*Video Art* finds the real music video";
 "No more covers, live or lyric uploads when the song's own video exists." = "No more covers, live or lyric uploads when the song's own video exists.";
 "*Switch accounts* with one tap" = "*Switch accounts* with one tap";
@@ -751,4 +751,4 @@
 
 /* What's new: the Radio player */
 "A *vintage radio* plays your songs" = "A *vintage radio* plays your songs";
-"A new player design: the cover in its window, a dial needle that follows the song. Drag it to seek." = "A new player design: the cover in its window, a dial needle that follows the song. Drag it to seek.";
+"A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume." = "A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume.";

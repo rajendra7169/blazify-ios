@@ -663,8 +663,8 @@
 "It finds your downloaded, cached and local songs by title, artist or album." = "यह आपके डाउनलोड किए, कैश्ड और लोकल गानों को शीर्षक, कलाकार या एल्बम से ढूँढती है।";
 "*Trending* follows your country" = "*प्रचलित* अब आपके देश के हिसाब से";
 "Charts and a new shelf on Home show what is popular where you live." = "चार्ट और मुख्य स्थान पर एक नई पंक्ति दिखाती है कि आपके इलाके में क्या लोकप्रिय है।";
-"Music *keeps playing* when a list ends" = "सूची खत्म होने पर भी संगीत *चलता रहता है*";
-"Similar songs join the queue when an album or playlist runs out." = "एल्बम या प्लेलिस्ट खत्म होने पर मिलते-जुलते गाने कतार में जुड़ जाते हैं।";
+"Up next *matches your mood*" = "आगे के गाने *आपके मूड से मेल खाते हैं*";
+"A song from Home is followed by more in its language and style, and music keeps playing when a list ends." = "मुख्य स्थान से चलाए गए गाने के बाद उसी भाषा और शैली के और गाने आते हैं, और सूची खत्म होने पर भी संगीत चलता रहता है।";
 "*Video Art* finds the real music video" = "*वीडियो कवर* असली म्यूज़िक वीडियो ढूँढता है";
 "No more covers, live or lyric uploads when the song's own video exists." = "जब गाने का अपना वीडियो मौजूद हो, तो कवर, लाइव या लिरिक वीडियो अब नहीं आएँगे।";
 "*Switch accounts* with one tap" = "एक टैप में *खाता बदलें*";
@@ -751,4 +751,4 @@
 
 /* What's new: the Radio player */
 "A *vintage radio* plays your songs" = "एक *पुराना रेडियो* बजाता है आपके गाने";
-"A new player design: the cover in its window, a dial needle that follows the song. Drag it to seek." = "नया प्लेयर डिज़ाइन: खिड़की में कवर, और गाने के साथ चलती डायल की सुई। गाने में आगे-पीछे जाने के लिए उसे खींचें।";
+"A new player design: the cover in its window, a dial needle that follows the song, one knob to play and pause and one for the volume." = "नया प्लेयर डिज़ाइन: खिड़की में कवर, गाने के साथ चलती डायल की सुई, एक नॉब चलाने और रोकने के लिए और दूसरा वॉल्यूम के लिए।";
