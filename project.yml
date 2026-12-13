@@ -41,14 +41,12 @@ targets:
         # Song recognition listens on the mic (ShazamKit). iOS kills the app on
         # the spot if it records without this string.
         NSMicrophoneUsageDescription: Blazify uses the microphone to recognise the song playing around you.
+        # Save to Photos for the year video and lyric videos (and the share sheet's own Save
+        # Video): adding only, never reading the library. iOS ends the app at once without it.
+        NSPhotoLibraryAddUsageDescription: Blazify saves the year videos and lyric videos you make to your Photos.
         # Cast: finding Chromecasts, Google TVs and Nest speakers on the Wi-Fi. iOS asks the person
         # once, with this text, and only looks for the services named below.
-        # Lyrics as a video: Save to Photos, and the share sheet's own Save Video, both
-        # add a video to the library; iOS ends the app at once without this line.
-        NSPhotoLibraryAddUsageDescription: Blazify saves the lyric videos you make to your photos.
         NSLocalNetworkUsageDescription: Blazify looks on your Wi-Fi for TVs and speakers to play your music on.
-        # The year video's Save to Photos. Adding only, never reading the library.
-        NSPhotoLibraryAddUsageDescription: Blazify saves the year videos you make to your Photos.
         NSBonjourServices:
           - _googlecast._tcp
         CFBundleURLTypes:
