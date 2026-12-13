@@ -88,12 +88,12 @@ final class YearVideoMaker {
             introYour: String(localized: "Your \(year)"),
             introInMusic: String(localized: "in music."),
             minutesLabel: String(localized: "Minutes listened"),
-            days: String(localized: "That's \(minutes / 1440) days of sound."),
+            days: Self.soundLine(minutes),
             songsPlayed: String(localized: "songs played"),
             artists: String(localized: "artists"),
             topSong: String(localized: "Your top song"),
-            plays: { String(localized: "\($0) plays this year") },
-            playsShort: { String(localized: "\($0) plays") },
+            plays: { $0 == 1 ? String(localized: "\($0) play this year") : String(localized: "\($0) plays this year") },
+            playsShort: { $0 == 1 ? String(localized: "\($0) play") : String(localized: "\($0) plays") },
             artistOfYear: String(localized: "Artist of the year"),
             artistOfYearLine: { String(localized: "\($0) was your artist of the year") },
             title: name.map { String(localized: "\($0)'s \(year)") } ?? String(localized: "Your \(year)"),
@@ -103,13 +103,32 @@ final class YearVideoMaker {
             number: { String(localized: "NO. \($0)") },
             inThisIssue: String(localized: "In this issue"),
             issueFor: String(localized: "Five songs, one year."),
-            noLyrics: { String(localized: "No synced lyrics for this one. It played \($0) times anyway.") },
+            noLyrics: {
+                $0 == 1 ? String(localized: "No synced lyrics for this one. It played \($0) time anyway.")
+                    : String(localized: "No synced lyrics for this one. It played \($0) times anyway.")
+            },
             recap: String(localized: "\(YV.fmt(minutes)) minutes · \(YV.fmt(stats.songs)) songs · \(YV.fmt(stats.artists)) artists")
         )
         let logo = UIImage(named: "blaze_logo") ?? UIImage()
         return YearVideoData(year: year, minutes: minutes, songsPlayed: stats.songs, artistCount: stats.artists,
                              topArtist: stats.topArtist, songs: songs, strings: strings, logo: logo,
                              logoWhite: UIImage(named: "blaze_logo_white") ?? logo)
+    }
+
+    /// "That's 3 days of sound." — or hours for a short year, and nothing under an hour, with
+    /// the right word for one.
+    private static func soundLine(_ minutes: Int) -> String {
+        if minutes >= 1440 {
+            let days = minutes / 1440
+            return days == 1 ? String(localized: "That's \(days) day of sound.")
+                : String(localized: "That's \(days) days of sound.")
+        }
+        if minutes >= 60 {
+            let hours = minutes / 60
+            return hours == 1 ? String(localized: "That's \(hours) hour of sound.")
+                : String(localized: "That's \(hours) hours of sound.")
+        }
+        return ""
     }
 
     func scene(_ data: YearVideoData, _ theme: YearVideoTheme) -> YearScene { yearScene(theme, data) }

@@ -491,3 +491,9 @@
 "Five songs, one year." = "पाँच गीत, एक वर्ष।";
 "No synced lyrics for this one. It played %lld times anyway." = "यसको सिंक गरिएको शब्द छैन। तैपनि यो %lld पटक बज्यो।";
 "%@ minutes · %@ songs · %@ artists" = "%@ मिनेट · %@ गीत · %@ कलाकार";
+"That's %lld day of sound." = "अर्थात् %lld दिनको आवाज।";
+"That's %lld hour of sound." = "अर्थात् %lld घण्टाको आवाज।";
+"That's %lld hours of sound." = "अर्थात् %lld घण्टाको आवाज।";
+"%lld play this year" = "यो वर्ष %lld पटक बज्यो";
+"%lld play" = "%lld पटक";
+"No synced lyrics for this one. It played %lld time anyway." = "यसको सिंक गरिएको शब्द छैन। तैपनि यो %lld पटक बज्यो।";

@@ -20,7 +20,7 @@ final class YVEncoder {
     }
 
     func encode(_ scene: YearScene, pcm: [Int16], width: Int = 1080, height: Int = 1920,
-                bitrate: Int = 12_000_000, progress: @escaping (CGFloat) -> Void) async throws {
+                bitrate: Int = 8_000_000, progress: @escaping (CGFloat) -> Void) async throws {
         try? FileManager.default.removeItem(at: out)
         let writer = try AVAssetWriter(outputURL: out, fileType: .mp4)
         let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -29,7 +29,8 @@ final class YVEncoder {
             AVVideoHeightKey: height,
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: bitrate,
-                AVVideoMaxKeyFrameIntervalKey: YVTimeline.fps,
+                // A key frame every 2 s: the same picture, a lighter file.
+                AVVideoMaxKeyFrameIntervalKey: YVTimeline.fps * 2,
                 AVVideoExpectedSourceFrameRateKey: YVTimeline.fps,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
             ] as [String: Any],
