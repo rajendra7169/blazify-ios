@@ -82,6 +82,10 @@ enum SpotifyImport {
             found = try await search(playlist.tracks, onProgress: onProgress)
         }
 
+        // A cancelled import is not a finished one: it stops here, before anything is made on
+        // the account. A YouTube Music list read while cancelling comes back cut short, and
+        // saving it would leave a half playlist behind.
+        try Task.checkCancellation()
         guard let playlistId = await YouTube.createPlaylist(title: playlist.name) else {
             throw Failure.playlistNotCreated
         }
