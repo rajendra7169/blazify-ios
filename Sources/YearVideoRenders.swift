@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -21,6 +22,15 @@ final class YVRender: ObservableObject {
         self.theme = theme
         self.background = background
     }
+}
+
+/// What the picker shows of the work behind it: the renders under way, by look, for a bar under
+/// each card, and each look as it finishes, to mark it Ready.
+@MainActor
+final class YVRendersState: ObservableObject {
+    static let shared = YVRendersState()
+    @Published fileprivate(set) var active: [YearVideoTheme: YVRender] = [:]
+    let finished = PassthroughSubject<YearVideoTheme, Never>()
 }
 
 /// The year videos being made, so nobody waits twice.
@@ -73,10 +83,13 @@ enum YVRenders {
             })
         }
         running[theme] = r
+        publish()
         Task {
-            _ = await r.task.result
+            let result = await r.task.result
             r.finished = true
             if running[theme] === r { running[theme] = nil }
+            publish()
+            if case .success = result { YVRendersState.shared.finished.send(theme) }
         }
         return r
     }
@@ -95,13 +108,19 @@ enum YVRenders {
         }
     }
 
-    /// Stops what nobody is waiting on, keeping `except`.
+    private static func publish() {
+        YVRendersState.shared.active = running.filter { !$0.value.finished }
+    }
+
+    /// Stops what nobody is waiting on, keeping `except` and any look already well past halfway:
+    /// it is done in seconds, and stopping it would throw that work away.
     static func stopBackground(except: YearVideoTheme? = nil) {
         others?.cancel()
-        for r in Array(running.values) where r.background && r.theme != except {
+        for r in Array(running.values) where r.background && r.theme != except && r.progress < 0.6 {
             r.task.cancel()
             running[r.theme] = nil
         }
+        publish()
     }
 
     /// Stops everything, waited on or not; videos already finished stay.
@@ -109,5 +128,6 @@ enum YVRenders {
         others?.cancel()
         for r in running.values { r.task.cancel() }
         running.removeAll()
+        publish()
     }
 }

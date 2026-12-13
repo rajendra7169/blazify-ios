@@ -191,7 +191,8 @@ final class YearVideoMaker {
     /// Everything a video shows: when any of it changes, the old video no longer fits.
     private func key(_ data: YearVideoData, _ theme: YearVideoTheme) -> String {
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-        var text = "\(theme.rawValue)|\(Self.height)|\(data.year)|\(data.minutes)|\(data.songsPlayed)|"
+        // The 2 is the file's own version: raised when the way a video is made changes.
+        var text = "2|\(theme.rawValue)|\(Self.height)|\(data.year)|\(data.minutes)|\(data.songsPlayed)|"
             + "\(data.artistCount)|\(data.topArtist ?? "")|\(build)|\(Locale.current.identifier)|\(data.strings.recap)|"
         for sg in data.songs {
             text += "\(sg.id),\(sg.title),\(sg.artist),\(sg.plays),\(sg.chorusMs),\(sg.photo != nil),\(Int(sg.cover.size.width)),"

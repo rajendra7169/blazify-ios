@@ -12,6 +12,7 @@ struct YearVideoView: View {
     @ObservedObject var player: Player
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = YearVideoModel()
+    @ObservedObject private var renders = YVRendersState.shared
 
     static let amber = Color(hex: 0xFFA726)
     static let ink = Color(hex: 0x0E0B09)
@@ -110,6 +111,8 @@ struct YearVideoView: View {
         // The look picked starts being made while the picker is still open, once it has been the
         // choice for a moment, so pressing Make usually finds it well under way or done.
         .task(id: model.pickKey) { await model.makeAhead() }
+        // Looks made in the background are marked Ready as they finish.
+        .onReceive(YVRendersState.shared.finished) { model.made.insert($0) }
     }
 
     private func themeCard(_ theme: YearVideoTheme) -> some View {
@@ -145,6 +148,15 @@ struct YearVideoView: View {
                 Text(theme.title)
                     .font(.system(size: 14, weight: selected ? .bold : .medium))
                     .foregroundStyle(selected ? Self.amber : .white)
+                // While this look is being made: a thin bar, gone once it is Ready. The space
+                // stays, so the row never jumps.
+                ZStack {
+                    if let render = renders.active[theme], !model.made.contains(theme) {
+                        YVCardBar(render: render)
+                    }
+                }
+                .frame(height: 4)
+                .padding(.horizontal, 12)
             }
         }
         .buttonStyle(.plain)
@@ -310,14 +322,21 @@ final class YearVideoModel: ObservableObject {
         return "\(theme.rawValue)|\(previewsDone)|\(picking)"
     }
 
+    /// The look picked first, once it has been the choice for a moment, then the others after it,
+    /// so pressing Make usually finds the video done and trying another look needs no wait either.
     func makeAhead() async {
-        guard let d = data, previewsDone, case .pick = stage, !made.contains(theme) else { return }
-        try? await Task.sleep(nanoseconds: 1_200_000_000)
-        if Task.isCancelled { return }
+        guard let d = data, previewsDone, case .pick = stage else { return }
         let th = theme
-        YVRenders.stopBackground(except: th)
-        let r = YVRenders.request(maker, d, th, background: true)
-        if case .success = await r.task.result { made.insert(th) }
+        if !made.contains(th) {
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            if Task.isCancelled { return }
+            YVRenders.stopBackground(except: th)
+            let r = YVRenders.request(maker, d, th, background: true)
+            guard case .success = await r.task.result else { return }
+            made.insert(th)
+            if Task.isCancelled { return }
+        }
+        YVRenders.makeOthers(maker, d, done: th)
     }
 
     func load() async {
@@ -443,5 +462,20 @@ struct YVLoopingVideo: UIViewRepresentable {
         uiView.queue?.pause()
         uiView.looper?.disableLooping()
         uiView.playerLayer?.player = nil
+    }
+}
+
+/// The thin bar under a look's card while that look is being made.
+private struct YVCardBar: View {
+    @ObservedObject var render: YVRender
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.14))
+                Capsule().fill(YearVideoView.amber)
+                    .frame(width: geo.size.width * min(max(render.progress, 0), 1))
+            }
+        }
     }
 }
