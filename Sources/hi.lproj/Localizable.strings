@@ -357,3 +357,11 @@
 "Video Art" = "वीडियो कवर";
 "Play/Pause" = "चलाएँ/रोकें";
 "Volume" = "वॉल्यूम";
+
+/* 3D sound switch in the player menu */
+"3D sound" = "3D साउंड";
+"Surround" = "सराउंड";
+"Best with headphones" = "हेडफ़ोन के साथ सबसे अच्छा";
+"Normal stereo, as the song was made" = "सामान्य स्टीरियो, जैसा गाना बना था";
+"Speakers all round you, with the song's room behind you" = "आपके चारों ओर स्पीकर, और पीछे गाने का कमरा";
+"The song slowly circles your head" = "गाना धीरे-धीरे आपके सिर के चारों ओर घूमता है";

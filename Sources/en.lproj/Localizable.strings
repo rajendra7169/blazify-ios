@@ -357,3 +357,11 @@
 "Video Art" = "Video Art";
 "Play/Pause" = "Play/Pause";
 "Volume" = "Volume";
+
+/* 3D sound switch in the player menu */
+"3D sound" = "3D sound";
+"Surround" = "Surround";
+"Best with headphones" = "Best with headphones";
+"Normal stereo, as the song was made" = "Normal stereo, as the song was made";
+"Speakers all round you, with the song's room behind you" = "Speakers all round you, with the song's room behind you";
+"The song slowly circles your head" = "The song slowly circles your head";

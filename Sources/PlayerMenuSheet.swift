@@ -11,7 +11,6 @@ struct PlayerMenuSheet: View {
     @State private var showAddToPlaylist = false
     @State private var showRepeatTimes = false
     @State private var showSpeed = false
-    @State private var showSpatial = false
     @ObservedObject private var playback = PlaybackPrefs.shared
     @State private var artist: ArtistRoute?
     @State private var copied = false
@@ -141,11 +140,10 @@ struct PlayerMenuSheet: View {
                         tint: player.sleepActive ? Blaze.amber : .white) { dismiss(); onSleep() }
 
                     // 3D sound, last in this menu: the same choice as Settings,
-                    // a tap away while listening.
-                    row("headphones",
-                        playback.spatialSound == .off ? String(localized: "3D sound (Off)")
-                            : String(localized: "3D sound (\(playback.spatialSound.title))"),
-                        tint: playback.spatialSound == .off ? .white : Blaze.amber) { showSpatial = true }
+                    // switched right here with one tap, no list to open.
+                    SpatialSoundMenuSwitch()
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
                 }
                 .padding(.vertical, 6)
             }
@@ -163,7 +161,6 @@ struct PlayerMenuSheet: View {
             RepeatTimesSheet(player: player)
         }
         .sheet(isPresented: $showSpeed) { SpeedSheet() }
-        .sheet(isPresented: $showSpatial) { SpatialSoundSheet() }
         .sheet(isPresented: $showTogether) { TogetherView() }
         .fullScreenCover(item: $artist) { ArtistView(browseId: $0.browseId, player: player) }
     }

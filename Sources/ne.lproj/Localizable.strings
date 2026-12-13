@@ -357,3 +357,11 @@
 "Video Art" = "भिडियो आर्ट";
 "Play/Pause" = "बजाउनुहोस्/रोक्नुहोस्";
 "Volume" = "भोल्युम";
+
+/* 3D sound switch in the player menu */
+"3D sound" = "3D साउन्ड";
+"Surround" = "सराउन्ड";
+"Best with headphones" = "हेडफोनसँग सबैभन्दा राम्रो";
+"Normal stereo, as the song was made" = "सामान्य स्टेरियो, गीत जसरी बनाइएको थियो";
+"Speakers all round you, with the song's room behind you" = "तपाईंको चारैतिर स्पिकर, पछाडि गीतको कोठा";
+"The song slowly circles your head" = "गीत बिस्तारै तपाईंको टाउको वरिपरि घुम्छ";
