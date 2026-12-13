@@ -420,6 +420,8 @@ final class Player: ObservableObject {
     func play(_ tracks: [Track], startAt: Int) {
         // A new choice gets a clean slate, whatever failed before it.
         failedInARow = 0
+        // A newer queue: late answers for the one before are dropped (QueueTap.swift).
+        QueueTap.current += 1
         originalQueue = tracks
         queue = tracks
         index = startAt
@@ -447,6 +449,7 @@ final class Player: ObservableObject {
         if fills { queueLoading = true }
         play([track], startAt: 0)
         guard fills else { return }
+        let token = QueueTap.current
 
         Task { @MainActor in
             defer { self.queueLoading = false }
@@ -459,6 +462,7 @@ final class Player: ObservableObject {
             }
             // The person may have moved on to another song while this was in flight;
             // songs like the old one would not belong behind the new one.
+            guard !self.isLateAnswer(token, for: track.videoId) else { return }
             guard self.current?.videoId == track.videoId else {
                 VideoArtLog.note("radio \(track.videoId): moved on, \(fresh.count) not added")
                 return
@@ -1262,8 +1266,10 @@ final class Player: ObservableObject {
         // from it — asking would only spin the loading state on a doomed call.
         guard !LocalMusic.isLocal(track.videoId), !track.videoId.isEmpty else { return }
         play([track], startAt: 0)
+        let token = QueueTap.current
         Task { @MainActor in
             let shelves = await YouTube.related(videoId: track.videoId)
+            guard !self.isLateAnswer(token, for: track.videoId) else { return }
             let fresh = shelves
                 .flatMap(\.items)
                 .filter { $0.browseId == nil }
@@ -1282,10 +1288,13 @@ final class Player: ObservableObject {
         // from it — asking would just spin the loading state on a doomed call.
         guard !LocalMusic.isLocal(track.videoId) else { return }
         isLoading = true
+        let token = QueueTap.current
         Task { @MainActor in
             // `related` hands back shelves of cards, so flatten to the songs —
             // items with a videoId and no browseId are playable tracks.
             let shelves = await YouTube.related(videoId: track.videoId)
+            // Another song tapped meanwhile is playing: this must not move it on.
+            guard !self.isLateAnswer(token, for: track.videoId) else { return }
             let known = Set(self.queue.map(\.videoId))
             let fresh = shelves
                 .flatMap(\.items)
