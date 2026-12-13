@@ -40,11 +40,20 @@ struct LyricLivePreview: View {
     @State private var pinchFrom: Double?
     @Environment(\.accessibilityReduceMotion) private var calm
 
-    private enum Grab { case handle, words, nothing }
+    private enum Grab { case corner, smaller, bigger, words, nothing }
 
-    private let handleR: CGFloat = 14
-    private let reach: CGFloat = 30
+    /// The middle lines show while the words sit exactly in the middle of a drag.
+    @State private var guideX = false
+    @State private var guideY = false
+
+    private let handleR: CGFloat = 8
+    private let reach: CGFloat = 28
     private let slack: CGFloat = 14
+    private let btnR: CGFloat = 17
+    private let btnGap: CGFloat = 22
+    private let btnOff: CGFloat = 30
+    /// How near the middle (as a share of the frame) a drag is pulled to it.
+    private let snap = 0.02
 
     /// What is baked into the scene; the place's x and y are not.
     private var sceneKey: String {
@@ -60,23 +69,47 @@ struct LyricLivePreview: View {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: size.width, height: size.height)
                 }
+                // The middle lines, across the whole frame, while the words are snapped there.
+                if movable, guideX {
+                    Rectangle().fill(palette.accent).frame(width: 1.5, height: size.height)
+                        .offset(x: size.width / 2 - 0.75)
+                }
+                if movable, guideY {
+                    Rectangle().fill(palette.accent).frame(width: size.width, height: 1.5)
+                        .offset(y: size.height / 2 - 0.75)
+                }
                 if movable, selected, let r = screenBox(size) {
                     RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.black.opacity(0.25), lineWidth: 1.5)
+                        .stroke(Color.black.opacity(0.3), lineWidth: 1.5)
                         .frame(width: r.width, height: r.height)
                         .offset(x: r.minX + 1.5, y: r.minY + 1.5)
                     RoundedRectangle(cornerRadius: 6)
                         .stroke(Color.white, lineWidth: 1.5)
                         .frame(width: r.width, height: r.height)
                         .offset(x: r.minX, y: r.minY)
-                    // The resize handle: a white dot with a two-way arrow across it.
-                    let hc = handleAt(r, size)
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(palette.accent)
-                        .frame(width: handleR * 2, height: handleR * 2)
-                        .background(Circle().fill(Color.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1.5))
-                        .offset(x: hc.x - handleR, y: hc.y - handleR)
+                    // A handle on each corner: drag any of them to size the words.
+                    ForEach(Array(corners(r, size).enumerated()), id: \.offset) { _, c in
+                        Circle()
+                            .fill(Color.white)
+                            .overlay(Circle().fill(palette.accent).padding(handleR * 0.55))
+                            .shadow(color: .black.opacity(0.3), radius: 1, y: 1.5)
+                            .frame(width: handleR * 2, height: handleR * 2)
+                            .offset(x: c.x - handleR, y: c.y - handleR)
+                    }
+                    // Smaller and bigger, to tap.
+                    let pair = buttons(r, size)
+                    let minus = pair.0
+                    let plus = pair.1
+                    HStack(spacing: 0) {
+                        Image(systemName: "minus").frame(width: plus.x - minus.x)
+                        Rectangle().fill(Color.white).frame(width: 1, height: btnR)
+                        Image(systemName: "plus").frame(width: plus.x - minus.x)
+                    }
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: plus.x - minus.x + btnR * 2, height: btnR * 2)
+                    .background(Color.black.opacity(0.6), in: Capsule())
+                    .offset(x: minus.x - btnR, y: minus.y - btnR)
                 }
             }
             .frame(width: size.width, height: size.height)
@@ -148,9 +181,28 @@ struct LyricLivePreview: View {
         return CGRect(x: b.midX * sx - hw, y: b.midY * sy - hh, width: hw * 2, height: hh * 2)
     }
 
-    /// The resize handle's middle: the box's lower right corner, kept whole inside the preview.
-    private func handleAt(_ r: CGRect, _ size: CGSize) -> CGPoint {
-        CGPoint(x: min(r.maxX, size.width - handleR - 3), y: min(r.maxY, size.height - handleR - 3))
+    /// The four corner handles, each kept whole inside the preview.
+    private func corners(_ r: CGRect, _ size: CGSize) -> [CGPoint] {
+        let m = handleR + 3
+        let l = max(r.minX, m), rt = min(r.maxX, size.width - m)
+        let t = max(r.minY, m), b = min(r.maxY, size.height - m)
+        return [CGPoint(x: l, y: t), CGPoint(x: rt, y: t), CGPoint(x: l, y: b), CGPoint(x: rt, y: b)]
+    }
+
+    /// The smaller and bigger buttons' middles: under the box, or over it when there is no room.
+    private func buttons(_ r: CGRect, _ size: CGSize) -> (CGPoint, CGPoint) {
+        let y = r.maxY + btnOff + btnR <= size.height ? r.maxY + btnOff : max(r.minY - btnOff, btnR)
+        let cx = min(max(r.midX, btnGap + btnR), size.width - btnGap - btnR)
+        return (CGPoint(x: cx - btnGap, y: y), CGPoint(x: cx + btnGap, y: y))
+    }
+
+    /// A drag's place, pulled to the exact middle when near it, lighting that middle's line.
+    private func snapped(_ x: Double, _ y: Double) -> (Double, Double) {
+        let sx = abs(x - 0.5) < snap
+        let sy = abs(y - 0.5) < snap
+        guideX = sx
+        guideY = sy
+        return (sx ? 0.5 : min(max(x, 0), 1), sy ? 0.5 : min(max(y, 0), 1))
     }
 
     private func drag(_ size: CGSize) -> some Gesture {
@@ -158,10 +210,15 @@ struct LyricLivePreview: View {
             .onChanged { v in
                 if grab == nil {
                     let r = screenBox(size)
-                    let start = v.startLocation
-                    let onHandle = selected && r.map { hypot(start.x - handleAt($0, size).x, start.y - handleAt($0, size).y) < reach } == true
-                    let onWords = r?.contains(start) == true
-                    grab = onHandle ? .handle : (onWords ? .words : .nothing)
+                    let at = v.startLocation
+                    func near(_ o: CGPoint, _ d: CGFloat) -> Bool { hypot(at.x - o.x, at.y - o.y) < d }
+                    if selected, let r {
+                        let (minus, plus) = buttons(r, size)
+                        if near(minus, btnR * 1.4) { grab = .smaller }
+                        else if near(plus, btnR * 1.4) { grab = .bigger }
+                        else if corners(r, size).contains(where: { near($0, reach) }) { grab = .corner }
+                    }
+                    if grab == nil { grab = r?.contains(at) == true ? .words : .nothing }
                     grabFrom = place
                 }
                 guard hypot(v.translation.width, v.translation.height) > 2 else { return }
@@ -169,11 +226,11 @@ struct LyricLivePreview: View {
                 case .words:
                     selected = true
                     var p = grabFrom
-                    p.x = min(max(grabFrom.x + v.translation.width / max(size.width, 1), 0), 1)
-                    p.y = min(max(grabFrom.y + v.translation.height / max(size.height, 1), 0), 1)
+                    (p.x, p.y) = snapped(grabFrom.x + v.translation.width / max(size.width, 1),
+                                         grabFrom.y + v.translation.height / max(size.height, 1))
                     box.place = p
                     onPlace(p)
-                case .handle:
+                case .corner:
                     // Resizing pulls away from or towards the words' middle.
                     guard let r = screenBox(size) else { return }
                     let c = CGPoint(x: r.midX, y: r.midY)
@@ -189,10 +246,19 @@ struct LyricLivePreview: View {
                 }
             }
             .onEnded { v in
-                // A tap: on the words brings the box up, anywhere else puts it away.
                 if hypot(v.translation.width, v.translation.height) <= 2 {
-                    selected = grab == .words || grab == .handle
+                    switch grab {
+                    case .smaller, .bigger:
+                        var p = place
+                        p.scale = TextPlace.sized(place.scale + (grab == .bigger ? 0.1 : -0.1))
+                        onPlace(p)
+                    default:
+                        // A tap: on the words brings the box up, anywhere else puts it away.
+                        selected = grab == .words || grab == .corner
+                    }
                 }
+                guideX = false
+                guideY = false
                 grab = nil
                 liveScale = nil
             }
