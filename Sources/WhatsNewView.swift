@@ -36,28 +36,46 @@ struct WhatsNewFeatureCard: View {
     let playing: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            FeatureDemoView(demo: entry.demo, icon: entry.icon, playing: playing)
-                .frame(maxWidth: .infinity)
-                .frame(height: 132)
-                .background(palette.surfaceHigh)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            Spacer().frame(height: 14)
-            WhatsNewText.accented(entry.heading, accent: palette.accent)
-                .font(.blaze(16, .semibold))
-                .foregroundStyle(palette.onSurface)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Spacer().frame(height: 4)
-            Text(LocalizedStringKey(entry.description))
-                .font(.blaze(14))
-                .foregroundStyle(palette.onSurfaceVariant)
-                .fixedSize(horizontal: false, vertical: true)
+        // Wide (a phone held sideways, an iPad): the demo beside the words, so a screen holds
+        // several cards instead of one.
+        ViewThatFits(in: .horizontal) {
+            // Ideally 520 wide, so it is picked only where that much room is free.
+            HStack(alignment: .center, spacing: 16) {
+                demo.frame(width: 230)
+                words.frame(minWidth: 0, idealWidth: 274, maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                demo
+                words
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.surface)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var demo: some View {
+        FeatureDemoView(demo: entry.demo, icon: entry.icon, playing: playing)
+            .frame(maxWidth: .infinity)
+            .frame(height: 132)
+            .background(palette.surfaceHigh)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WhatsNewText.accented(entry.heading, accent: palette.accent)
+                .font(.blaze(16, .semibold))
+                .foregroundStyle(palette.onSurface)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(LocalizedStringKey(entry.description))
+                .font(.blaze(14))
+                .foregroundStyle(palette.onSurfaceVariant)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

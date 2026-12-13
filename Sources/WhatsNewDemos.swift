@@ -36,7 +36,7 @@ enum WhatsNewDemos {
         case .queueSwipe: DemoSpec(loop: 4.4, stillAt: 0.40, draw: queueSwipe)
         case .lyrics: DemoSpec(loop: 4.8, stillAt: 0.62, draw: lyrics)
         case .equalizer: DemoSpec(loop: 4.4, stillAt: 0.45, draw: equalizer)
-        case .trending: DemoSpec(loop: 4.4, stillAt: 0.60, draw: trending)
+        case .trending: DemoSpec(loop: 4.4, stillAt: 0.66, draw: trending)
         case .keepsPlaying: DemoSpec(loop: 4.8, stillAt: 0.70, draw: keepsPlaying)
         case .accounts: DemoSpec(loop: 4.4, stillAt: 0.55, draw: accounts)
         case .playerDesigns: DemoSpec(loop: 6.4, stillAt: 0.30, draw: playerDesigns)
@@ -364,7 +364,10 @@ enum WhatsNewDemos {
         let k = demoEase(demoSeg(t, 0.46, 0.56))
         ctx.wnFinger(c, demoMix(200, 250, k), demoMix(120, 13, k),
                    visible: demoSeg(t, 0.44, 0.48) * (1 - demoSeg(t, 0.74, 0.80)),
-                   tap: demoSeg(t, 0.58, 0.64))
+                   tap: demoSeg(t, 0.58, 0.64),
+                   // The arrow sits at the top edge of the box: a smaller finger, and a still frame
+                   // just after the tap, keep its ring inside the box.
+                   size: 10)
     }
 
     // MARK: Keeps playing

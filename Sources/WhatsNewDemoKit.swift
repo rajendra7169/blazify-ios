@@ -114,12 +114,17 @@ struct DemoCanvas: View {
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
+    /// True once the demo has told its story and settled on its key moment.
+    @State private var held = false
+
+    /// How many times a demo plays its whole story before it settles on its key moment.
+    private static let plays = 2
 
     var box = CGSize(width: DemoBox.width, height: DemoBox.height)
 
     var body: some View {
         let colors = DemoColors(palette)
-        let moving = playing && !reduceMotion
+        let moving = playing && !reduceMotion && !held
         Group {
             if moving {
                 TimelineView(.animation) { timeline in
@@ -131,9 +136,17 @@ struct DemoCanvas: View {
                 canvas(stillAt, colors)
             }
         }
-        // Each time a demo comes into view it starts from the beginning of its story.
-        .onAppear { start = Date() }
-        .onChange(of: playing) { start = Date() }
+        // Each time a demo comes into view it starts from the beginning of its story. It tells it
+        // twice, then once more up to its key moment and holds there, so a card left on screen
+        // stops drawing frames. Swiping or scrolling back restarts it.
+        .task(id: playing) {
+            start = Date()
+            held = false
+            guard playing else { return }
+            let story = loop * (Double(Self.plays) + Double(stillAt))
+            try? await Task.sleep(nanoseconds: UInt64(story * 1_000_000_000))
+            if !Task.isCancelled { held = true }
+        }
         .accessibilityHidden(true)
     }
 
