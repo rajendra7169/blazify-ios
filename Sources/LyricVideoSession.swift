@@ -33,6 +33,7 @@ final class LyricVideoSession: ObservableObject {
         let text: TextLook
         let edits: ClipEdits
         let photos: PhotoSet
+        let simple: LyricTextStyle
     }
 
     let request: LyricVideoRequest
@@ -43,6 +44,10 @@ final class LyricVideoSession: ObservableObject {
     @Published private(set) var text = TextLook()
     @Published private(set) var edits = ClipEdits()
     @Published private(set) var photos: PhotoSet = .none
+    /// The text animation for Photos.
+    @Published private(set) var simple: LyricTextStyle = .karaoke
+    /// Photos picked with none yet: the photo picker opens straight away.
+    @Published var pickPhotos = false
     @Published private(set) var history: [Snap] = []
     @Published var addingPhotos = false
     @Published var withSound = true
@@ -70,7 +75,11 @@ final class LyricVideoSession: ObservableObject {
     }
 
     func specOf(_ l: LyricVideoLook) -> LyricSpec {
-        l == .custom ? LyricSpec(look: l, text: text, photos: photos) : LyricSpec(look: l)
+        switch l {
+        case .custom: return LyricSpec(look: l, text: text, photos: photos)
+        case .photos: return LyricSpec(look: l, text: TextLook.photo(simple, text), photos: photos)
+        default: return LyricSpec(look: l)
+        }
     }
 
     var spec: LyricSpec { specOf(look) }
@@ -79,39 +88,47 @@ final class LyricVideoSession: ObservableObject {
 
     /// Each change keeps the one before, except changes that come quickly one after another
     /// (a drag, a pinch) count as one.
-    func change(text: TextLook? = nil, edits: ClipEdits? = nil, photos: PhotoSet? = nil) {
-        let t = text ?? self.text, e = edits ?? self.edits, p = photos ?? self.photos
-        if t == self.text, e == self.edits, p === self.photos { return }
+    func change(text: TextLook? = nil, edits: ClipEdits? = nil, photos: PhotoSet? = nil,
+                simple: LyricTextStyle? = nil) {
+        let t = text ?? self.text, e = edits ?? self.edits, p = photos ?? self.photos, s = simple ?? self.simple
+        if t == self.text, e == self.edits, p === self.photos, s == self.simple { return }
         let now = Date()
         if now.timeIntervalSince(lastChange) > 0.7 {
-            history.append(Snap(text: self.text, edits: self.edits, photos: self.photos))
+            history.append(Snap(text: self.text, edits: self.edits, photos: self.photos, simple: self.simple))
             if history.count > 40 { history.removeFirst() }
         }
         lastChange = now
-        apply(t, e, p)
+        apply(t, e, p, s)
     }
 
     func undo() {
         guard let s = history.popLast() else { return }
         lastChange = .distantPast
-        apply(s.text, s.edits, s.photos)
+        apply(s.text, s.edits, s.photos, s.simple)
     }
 
-    private func apply(_ t: TextLook, _ e: ClipEdits, _ p: PhotoSet) {
+    private func apply(_ t: TextLook, _ e: ClipEdits, _ p: PhotoSet, _ s: LyricTextStyle) {
         let editsChanged = e != edits
         let photosChanged = p !== photos
         text = t
         edits = e
         photos = p
+        simple = s
         if editsChanged { reload() }
         if photosChanged { refreshColours() }
         customChanged()
     }
 
     private func lookChanged() {
-        // Your style's own tools only show for it; the others fall back to Length.
-        if look != .custom, tool.custom { tool = .length }
+        // A look's own tools only show for it; the others fall back to Length.
+        if !LyricTool.of(look).contains(tool) { tool = .length }
         scheduleAhead()
+    }
+
+    /// A look card tapped. Photos with none yet goes straight to choosing them.
+    func choose(_ l: LyricVideoLook) {
+        look = l
+        if l == .photos, photos.images.isEmpty, !addingPhotos { pickPhotos = true }
     }
 
     // MARK: Loading
@@ -120,6 +137,7 @@ final class LyricVideoSession: ObservableObject {
         guard data == nil, step == .loading else { return }
         // The style kept from last time.
         if let kept = TextLook.kept { text = kept }
+        if let s = TextLook.keptSimple { simple = s }
         if let l = TextLook.keptLook { look = l }
         reload()
     }
@@ -155,7 +173,7 @@ final class LyricVideoSession: ObservableObject {
                 // The song is fetched while the person chooses, so the preview changes on the beat.
                 _ = try? await LyricVideoMaker.prepare(d)
                 guard !Task.isCancelled else { return }
-                for k in previews.keys where k.hasPrefix("custom") { previews[k] = nil }
+                for k in previews.keys where k.hasPrefix("custom") || k.hasPrefix("photos") { previews[k] = nil }
                 beatsReady = true
                 customChanged()
             }
@@ -171,19 +189,19 @@ final class LyricVideoSession: ObservableObject {
         }.value
     }
 
-    /// Your style's still follows every choice.
+    /// Your style's and Photos' stills follow every choice.
     private func customChanged() {
         guard let d = data else { return }
-        let sp = specOf(.custom)
-        if look == .custom { scheduleAhead() }
-        guard previews[sp.id] == nil else { return }
+        let specs = [specOf(.custom), specOf(.photos)].filter { previews[$0.id] == nil }
+        if look == .custom || look == .photos { scheduleAhead() }
+        guard !specs.isEmpty else { return }
         stillTask?.cancel()
         stillTask = Task {
             try? await Task.sleep(nanoseconds: 250_000_000)
             guard !Task.isCancelled else { return }
-            let still = await LyricVideoSession.stills(d, [sp])
+            let still = await LyricVideoSession.stills(d, specs)
             previews.merge(still) { _, new in new }
-            if LyricVideoMaker.ready(d, spec: sp) != nil { made.insert(sp.id) }
+            for sp in specs where LyricVideoMaker.ready(d, spec: sp) != nil { made.insert(sp.id) }
         }
     }
 
@@ -202,7 +220,7 @@ final class LyricVideoSession: ObservableObject {
         let set = await LyricVideoMaker.photos(picked, adding: photos)
         addingPhotos = false
         change(photos: set)
-        look = .custom
+        if look != .photos { look = .custom }
         tool = .photos
     }
 
@@ -268,7 +286,7 @@ final class LyricVideoSession: ObservableObject {
         guard let d = data else { return }
         let sp = spec
         // The last style is kept for the next video.
-        TextLook.keep(look, text)
+        TextLook.keep(look, text, simple: simple)
         UIApplication.shared.isIdleTimerDisabled = true
         let r = render(d, sp)
         step = .making(sp.id)

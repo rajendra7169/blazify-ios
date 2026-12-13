@@ -8,11 +8,26 @@ import UIKit
 /// The lyric video editor's tools: Your style's own (animation, font, colour, effect, photos,
 /// shape) and the ones every look has (length, timing, words).
 
-/// The tools under the preview. The first six belong to Your style; the rest to every look.
+/// The tools under the preview. The first six belong to Your style, and Photos has Animation and
+/// Photos of them; the rest are for every look.
 enum LyricTool: String, CaseIterable, Identifiable {
     case animation, font, colour, effect, photos, shape, length, timing, words
 
     var id: String { rawValue }
+
+    /// Photos has this one too.
+    var photo: Bool { self == .animation || self == .photos }
+
+    /// The tools a look has.
+    static func of(_ look: LyricVideoLook) -> [LyricTool] {
+        allCases.filter { t in
+            switch look {
+            case .custom: return true
+            case .photos: return !t.custom || t.photo
+            default: return !t.custom
+            }
+        }
+    }
 
     var custom: Bool {
         switch self {
@@ -56,10 +71,9 @@ struct LyricToolBar: View {
     @ObservedObject var session: LyricVideoSession
 
     var body: some View {
-        let custom = session.look == .custom
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(LyricTool.allCases.filter { custom || !$0.custom }) { t in
+                ForEach(LyricTool.of(session.look)) { t in
                     let on = t == session.tool
                     Button { session.tool = t } label: {
                         VStack(spacing: 4) {
@@ -169,7 +183,7 @@ struct LyricToolPanel: View {
     let data: LyricVideoData
 
     private var text: TextLook { session.text }
-    private var tool: LyricTool { session.look != .custom && session.tool.custom ? .length : session.tool }
+    private var tool: LyricTool { LyricTool.of(session.look).contains(session.tool) ? session.tool : .length }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -194,7 +208,19 @@ struct LyricToolPanel: View {
         session.change(text: t)
     }
 
-    private var animation: some View {
+    @ViewBuilder private var animation: some View {
+        if session.look == .photos {
+            LyricChips {
+                ForEach(LyricTextStyle.simple) { s in
+                    LyricChoice(label: s.name, selected: s == session.simple) { session.change(simple: s) }
+                }
+            }
+        } else {
+            styleAnimation
+        }
+    }
+
+    private var styleAnimation: some View {
         VStack(alignment: .leading, spacing: 10) {
             LyricChips {
                 ForEach(LyricTextStyle.allCases) { s in
@@ -451,7 +477,9 @@ struct LyricPhotoStrip: View {
     var body: some View {
         let text = session.text
         VStack(alignment: .leading, spacing: 10) {
-            LyricHint(text: String(format: String(localized: "Add up to %lld. They change on the song's beat."), PhotoSet.maxPhotos))
+            LyricHint(text: session.look == .photos
+                      ? String(format: String(localized: "Add up to %lld. Each one gets an equal share of the video, with just the words on top."), PhotoSet.maxPhotos)
+                      : String(format: String(localized: "Add up to %lld. They change on the song's beat."), PhotoSet.maxPhotos))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     if session.photos.count < PhotoSet.maxPhotos {
@@ -494,15 +522,7 @@ struct LyricPhotoStrip: View {
             let picked = items
             guard !picked.isEmpty else { return }
             items = []
-            Task {
-                var loaded: [(id: String, data: Data)] = []
-                for item in picked {
-                    if let data = try? await item.loadTransferable(type: Data.self) {
-                        loaded.append((item.itemIdentifier ?? UUID().uuidString, data))
-                    }
-                }
-                await session.addPhotos(loaded)
-            }
+            Task { await session.addPhotos(picked) }
         }
     }
 
@@ -554,5 +574,18 @@ struct LyricPhotoStrip: View {
                     dragX = 0
                 }
         )
+    }
+}
+
+extension LyricVideoSession {
+    /// The photos chosen in the picker, read and added after the ones already there.
+    func addPhotos(_ items: [PhotosPickerItem]) async {
+        var loaded: [(id: String, data: Data)] = []
+        for item in items {
+            if let data = try? await item.loadTransferable(type: Data.self) {
+                loaded.append((item.itemIdentifier ?? UUID().uuidString, data))
+            }
+        }
+        await addPhotos(loaded)
     }
 }

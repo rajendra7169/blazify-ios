@@ -1,5 +1,6 @@
 import AVKit
 import Photos
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -105,9 +106,11 @@ private struct LyricVideoPick: View {
     @Environment(\.palette) private var palette
     @ObservedObject var session: LyricVideoSession
     let data: LyricVideoData
+    @State private var picked: [PhotosPickerItem] = []
 
     var body: some View {
         let custom = session.look == .custom
+        let styled = custom || session.look == .photos
         let spec = session.spec
         GeometryReader { geo in
             VStack(alignment: .leading, spacing: 0) {
@@ -119,20 +122,23 @@ private struct LyricVideoPick: View {
                                 .font(.system(size: 14))
                                 .foregroundStyle(palette.onSurfaceVariant)
                                 .lineLimit(1)
-                            cards(width: min((geo.size.width - 24) / 4, 110))
+                            // Four and a half cards across, so the last one peeking says the row scrolls.
+                            cards(width: min((geo.size.width - 32) / 4.5, 110))
                                 .padding(.top, 12)
-                            if custom {
+                            if styled {
                                 let size = fit(geo.size.width, min(geo.size.height * 0.58, 520), spec.frameH)
                                 VStack(spacing: 0) {
                                     LyricLivePreview(data: data, spec: spec, still: session.previews[spec.id],
-                                                     beatsReady: session.beatsReady, place: session.text.place) { p in
+                                                     beatsReady: session.beatsReady, place: spec.text.place,
+                                                     movable: custom) { p in
+                                        guard custom else { return }
                                         var t = session.text
                                         t.place = p
                                         session.change(text: t)
                                     }
                                     .frame(width: size.width, height: size.height)
                                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                                    LyricSizeRow(session: session)
+                                    if custom { LyricSizeRow(session: session) }
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.top, 16)
@@ -147,9 +153,9 @@ private struct LyricVideoPick: View {
                                 .padding(.bottom, 14)
                         }
                     }
-                    // Picking Your style scrolls its preview up into view, whole.
+                    // Picking Your style or Photos scrolls its preview up into view, whole.
                     .onChange(of: session.look) {
-                        guard session.look == .custom else { return }
+                        guard session.look == .custom || session.look == .photos else { return }
                         Task {
                             try? await Task.sleep(nanoseconds: 80_000_000)
                             withAnimation { proxy.scrollTo("preview", anchor: .top) }
@@ -163,6 +169,14 @@ private struct LyricVideoPick: View {
                     .padding(.top, 8)
                     .padding(.bottom, 12)
             }
+        }
+        .photosPicker(isPresented: $session.pickPhotos, selection: $picked,
+                      maxSelectionCount: PhotoSet.maxPhotos, matching: .images)
+        .onChange(of: picked) {
+            let items = picked
+            guard !items.isEmpty else { return }
+            picked = []
+            Task { await session.addPhotos(items) }
         }
     }
 
@@ -180,7 +194,7 @@ private struct LyricVideoPick: View {
                     let sp = session.specOf(l)
                     LyricLookCard(look: l, preview: session.previews[sp.id], selected: l == session.look,
                                   ready: session.made.contains(sp.id), render: session.renders[sp.id]) {
-                        session.look = l
+                        session.choose(l)
                     }
                     .frame(width: width)
                 }

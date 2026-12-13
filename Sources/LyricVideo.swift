@@ -46,13 +46,14 @@ struct LyricVideoRequest: Identifiable {
 
 /// The looks a lyric video can take; Your style is the person's photos and text animation.
 enum LyricVideoLook: String, CaseIterable, Identifiable {
-    case cover, poster, paper, custom
+    case cover, photos, poster, paper, custom
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
         case .cover: return String(localized: "Cover")
+        case .photos: return String(localized: "Photos")
         case .poster: return String(localized: "Poster")
         case .paper: return String(localized: "Paper")
         case .custom: return String(localized: "Your style")
@@ -226,6 +227,8 @@ final class LyricVideoData {
     let logoWhite: UIImage
     /// Which lyric each line is, for fixing its words.
     let entryIndex: [Int]
+    /// The cover filling a tall frame, for Photos before any photo is added.
+    let coverFill: UIImage
 
     init(videoId: String, title: String, artist: String, cover: UIImage, backdrop: UIImage,
          color: UIColor, lines: [VideoLine], seconds: Double, songStart: Double,
@@ -244,6 +247,7 @@ final class LyricVideoData {
         self.logo = logo
         self.logoWhite = logoWhite
         self.entryIndex = entryIndex
+        coverFill = LyricVideoMaker.crop(cover, width: 540, height: 960)
     }
 
     /// A moment partway through the first line, where every look has something to show.
@@ -529,6 +533,9 @@ enum LyricScenes {
         case .poster: return PosterLyricScene(d)
         case .paper: return PaperLyricScene(d)
         case .custom: return StyleLyricScene(d, photos: spec.photos.images, look: spec.text, beats: beats)
+        case .photos:
+            let pictures = spec.photos.images.isEmpty ? [d.coverFill] : spec.photos.images
+            return StyleLyricScene(d, photos: pictures, look: spec.text, beats: beats, bare: true, even: true)
         }
     }
 

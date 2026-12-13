@@ -615,3 +615,6 @@
 "Drag an end to change it, or the middle to move it. Up to 60 s." = "बदल्न छेउ तान्नुहोस्, वा सार्न बीचको भाग। ६० सेकेन्डसम्म।";
 "1 line" = "१ लाइन";
 "%lld lines" = "%lld लाइन";
+
+/* Lyrics as a video: Photos look */
+"Add up to %lld. Each one gets an equal share of the video, with just the words on top." = "%lld सम्म थप्नुहोस्। हरेक फोटोले भिडियोको बराबर भाग पाउँछ, माथि शब्द मात्र।";

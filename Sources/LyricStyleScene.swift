@@ -83,15 +83,18 @@ struct LyricSpec: Equatable {
 
     var custom: Bool { look == .custom }
 
+    /// Drawn from the person's choices: Your style and Photos.
+    var styled: Bool { look == .custom || look == .photos }
+
     var id: String {
-        guard custom else { return look.rawValue }
+        guard styled else { return look.rawValue }
         var h: UInt64 = 1469598103934665603
         for b in (text.encode() + "|" + photos.key).utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
-        return "custom-\(text.style.rawValue)-" + String(h, radix: 16)
+        return "\(look.rawValue)-\(text.style.rawValue)-" + String(h, radix: 16)
     }
 
     /// The frame's height on the 1080-wide drawing.
-    var frameH: CGFloat { custom ? text.shape.h : LV.H }
+    var frameH: CGFloat { styled ? text.shape.h : LV.H }
 
     static func == (a: LyricSpec, b: LyricSpec) -> Bool { a.id == b.id }
 }
@@ -133,6 +136,30 @@ func lyricPhotoSchedule(_ lines: [VideoLine], seconds: Double, count: Int,
     return (cuts, (0..<(cuts.count - 1)).map { $0 % count })
 }
 
+/// Photos: the clip shared equally, each photo shown once in the order picked. A change moves to
+/// a beat (best one on a line's start) or a line's start when one is close, so it still lands on
+/// the music. One photo, or none, never changes.
+func lyricEvenSchedule(_ lines: [VideoLine], seconds: Double, count: Int,
+                       beats: [LyricBeat] = []) -> (cuts: [Double], pick: [Int]) {
+    if count <= 1 { return ([0, seconds], [0]) }
+    let each = seconds / Double(count)
+    let reach = min(0.6, each * 0.25)
+    let starts = lines.map(\.start)
+    var cuts: [Double] = [0]
+    for k in 1..<count {
+        let want = each * Double(k)
+        let near = beats.filter { abs($0.t - want) <= reach }
+        let onLine = near.filter { b in starts.contains { abs($0 - b.t) < 0.22 } }
+            .max { $0.strength < $1.strength }
+        let strong = near.max { ($0.strength - abs($0.t - want)) < ($1.strength - abs($1.t - want)) }
+        let line = starts.filter { abs($0 - want) <= reach }.min { abs($0 - want) < abs($1 - want) }
+        let cut = onLine?.t ?? strong?.t ?? line ?? want
+        cuts.append(cut > cuts[cuts.count - 1] + 0.1 && cut < seconds - 0.1 ? cut : want)
+    }
+    cuts.append(seconds)
+    return (cuts, Array(0..<count))
+}
+
 
 /// Your style's scene: the photos (or the cover), and the words in the animation, font,
 /// colours and effect picked, where and as big as placed, in a tall, feed or square frame.
@@ -151,7 +178,9 @@ final class StyleLyricScene: LyricScene {
     private let pick: [Int]
     private let coverArt: UIImage?
     private let backdrop: UIImage
-    private let footArt: UIImage
+    private let footArt: UIImage?
+    /// Photos: only the words on the pictures, no cover or song name.
+    private let bare: Bool
     private let title: TextBox
     private let artist: TextBox
     private let mark: LyricMark
@@ -194,8 +223,12 @@ final class StyleLyricScene: LyricScene {
         }
     }
 
-    init(_ d: LyricVideoData, photos: [UIImage], look: TextLook, beats: [LyricBeat] = []) {
+    /// `bare` (Photos) leaves only the words on the pictures; `even` shares the time equally
+    /// between the photos, each shown once.
+    init(_ d: LyricVideoData, photos: [UIImage], look: TextLook, beats: [LyricBeat] = [],
+         bare: Bool = false, even: Bool = false) {
         self.d = d
+        self.bare = bare
         self.look = look
         style = look.style
         pace = look.pace.k
@@ -214,17 +247,19 @@ final class StyleLyricScene: LyricScene {
         markY = tall ? 140 : 64
         topRoom = markY + 70
         footY = frameH - (tall ? 300 : 176)
-        bottomRoom = frameH - footY + 40
+        bottomRoom = bare ? 150 : frameH - footY + 40
         bandH = min(560, frameH * 0.3)
         headH = tall ? 340 : 220
         coverSize = tall ? 460 : (look.shape == .portrait ? 360 : 280)
         coverY = tall ? 300 : (look.shape == .portrait ? 170 : 120)
 
-        let plan = lyricPhotoSchedule(d.lines, seconds: d.seconds, count: photos.count, beats: beats)
+        let plan = even
+            ? lyricEvenSchedule(d.lines, seconds: d.seconds, count: photos.count, beats: beats)
+            : lyricPhotoSchedule(d.lines, seconds: d.seconds, count: photos.count, beats: beats)
         cuts = plan.cuts
         pick = plan.pick
-        coverArt = photos.isEmpty ? LV.rounded(d.cover, coverSize, coverSize, 28) : nil
-        footArt = LV.rounded(d.cover, 116, 116, 14)
+        coverArt = photos.isEmpty && !bare ? LV.rounded(d.cover, coverSize, coverSize, 28) : nil
+        footArt = bare ? nil : LV.rounded(d.cover, 116, 116, 14)
         title = TextBox(text: d.title, font: VideoFonts.sans(40, .heavy), width: 700, maxLines: 1)
         artist = TextBox(text: d.artist, font: VideoFonts.sans(32, .medium), width: 700, maxLines: 1)
         mark = LyricMark(d.logoWhite, color: UIColor(white: 1, alpha: 0.92))
@@ -389,7 +424,9 @@ final class StyleLyricScene: LyricScene {
         c.drawLinearGradient(head, start: .zero, end: CGPoint(x: 0, y: headH), options: [])
         let foot = CGGradient(colorsSpace: space, colors: [UIColor.clear.cgColor, UIColor(white: 0, alpha: 0.75).cgColor] as CFArray,
                               locations: [0, 1])!
-        c.drawLinearGradient(foot, start: CGPoint(x: 0, y: footY - 260), end: CGPoint(x: 0, y: frameH), options: [])
+        if !bare {
+            c.drawLinearGradient(foot, start: CGPoint(x: 0, y: footY - 260), end: CGPoint(x: 0, y: frameH), options: [])
+        }
 
         for (j, l) in lines.enumerated() {
             let tin = lyricInAt(d.lines, j)
@@ -418,11 +455,13 @@ final class StyleLyricScene: LyricScene {
 
         // The song's name at the foot, Blazify at the top.
         let fi = LV.an(t, 0.1, 0.5)
-        footArt.draw(in: CGRect(x: 80, y: footY, width: 116, height: 116), blendMode: .normal, alpha: CGFloat(fi))
-        let tx: CGFloat = 80 + 116 + 30
-        let ty = footY + (116 - title.height - 6 - artist.height) / 2
-        title.draw(at: CGPoint(x: tx, y: ty), color: .white, alpha: CGFloat(fi))
-        artist.draw(at: CGPoint(x: tx, y: ty + title.height + 6), color: UIColor(white: 1, alpha: 0.75), alpha: CGFloat(fi))
+        if let footArt {
+            footArt.draw(in: CGRect(x: 80, y: footY, width: 116, height: 116), blendMode: .normal, alpha: CGFloat(fi))
+            let tx: CGFloat = 80 + 116 + 30
+            let ty = footY + (116 - title.height - 6 - artist.height) / 2
+            title.draw(at: CGPoint(x: tx, y: ty), color: .white, alpha: CGFloat(fi))
+            artist.draw(at: CGPoint(x: tx, y: ty + title.height + 6), color: UIColor(white: 1, alpha: 0.75), alpha: CGFloat(fi))
+        }
         mark.draw(x: 80, y: markY, alpha: 0.92 * fi)
     }
 

@@ -19,6 +19,8 @@ struct LyricLivePreview: View {
     let still: UIImage?
     let beatsReady: Bool
     let place: TextPlace
+    /// Photos keeps its words where they are; only Your style's can be moved.
+    var movable = true
     let onPlace: (TextPlace) -> Void
 
     @State private var frame: UIImage?
@@ -29,7 +31,7 @@ struct LyricLivePreview: View {
 
     /// What is baked into the scene; the place's x and y are not.
     private var sceneKey: String {
-        "\(spec.text.bakedKey)-\(spec.photos.key)-\(beatsReady)-\(calm)"
+        "\(spec.look.rawValue)-\(spec.text.bakedKey)-\(spec.photos.key)-\(beatsReady)-\(calm)"
     }
 
     var body: some View {
@@ -42,7 +44,7 @@ struct LyricLivePreview: View {
                 }
             }
             .contentShape(Rectangle())
-            .gesture(drag(geo.size).simultaneously(with: pinch))
+            .gesture(drag(geo.size).simultaneously(with: pinch), including: movable ? .all : .none)
         }
         .onAppear { box.place = place }
         .onChange(of: place) { box.place = place }

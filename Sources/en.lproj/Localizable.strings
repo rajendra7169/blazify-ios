@@ -615,3 +615,6 @@
 "Drag an end to change it, or the middle to move it. Up to 60 s." = "Drag an end to change it, or the middle to move it. Up to 60 s.";
 "1 line" = "1 line";
 "%lld lines" = "%lld lines";
+
+/* Lyrics as a video: Photos look */
+"Add up to %lld. Each one gets an equal share of the video, with just the words on top." = "Add up to %lld. Each one gets an equal share of the video, with just the words on top.";

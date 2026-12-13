@@ -222,16 +222,43 @@ struct TextLook: Equatable {
     /// The style kept from the last video made, and the look it was made in.
     private static let styleKey = "lyricVideoStyle"
     private static let lookKey = "lyricVideoLook"
+    private static let simpleKey = "lyricVideoSimple"
+
+    /// The text animation Photos was last made with.
+    static var keptSimple: LyricTextStyle? {
+        UserDefaults.standard.string(forKey: simpleKey).flatMap(LyricTextStyle.init(rawValue:))
+            .flatMap { LyricTextStyle.simple.contains($0) ? $0 : nil }
+    }
 
     static var kept: TextLook? { decode(UserDefaults.standard.string(forKey: styleKey)) }
     static var keptLook: LyricVideoLook? {
         UserDefaults.standard.string(forKey: lookKey).flatMap(LyricVideoLook.init(rawValue:))
     }
 
-    static func keep(_ look: LyricVideoLook, _ text: TextLook) {
+    static func keep(_ look: LyricVideoLook, _ text: TextLook, simple: LyricTextStyle) {
         UserDefaults.standard.set(look.rawValue, forKey: lookKey)
         if look == .custom { UserDefaults.standard.set(text.encode(), forKey: styleKey) }
+        if look == .photos { UserDefaults.standard.set(simple.rawValue, forKey: simpleKey) }
     }
+
+    /// Photos' words: plain white with a soft shadow so they read on any picture, in the middle,
+    /// a little smaller than Your style's; the photo filter, dark edges and grain are shared
+    /// with it.
+    static func photo(_ style: LyricTextStyle, _ base: TextLook) -> TextLook {
+        var t = TextLook()
+        t.style = style
+        t.effect = .shadow
+        t.place = TextPlace(y: 0.5, scale: 0.85)
+        t.filter = base.filter
+        t.vignette = base.vignette
+        t.grain = base.grain
+        return t
+    }
+}
+
+extension LyricTextStyle {
+    /// The few plain text animations Photos offers.
+    static let simple: [LyricTextStyle] = [.karaoke, .blur, .rise, .typewriter]
 }
 
 /// Changes to the song's side of the video, for every look: how long it runs, the lyrics moved
