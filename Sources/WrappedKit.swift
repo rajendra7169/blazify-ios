@@ -4,99 +4,132 @@ import UIKit
 /// Blazify Project (C) 2026
 /// Licensed under GPL-3.0
 
-/// The Blaze colours Wrapped is drawn in: the brand amber running into ember orange.
-enum WrappedColors {
-    static let amber = Color(hex: 0xFFA726)
-    static let ember = Color(hex: 0xFF7043)
-    static let deep = Color(hex: 0xE64A19)
-    static let text = Color.white
-    static let soft = Color.white.opacity(0.72)
-    static let faint = Color.white.opacity(0.10)
-    static let fire = LinearGradient(colors: [amber, ember], startPoint: .topLeading, endPoint: .bottomTrailing)
-    /// The dark brown the Blaze gradient's own type is printed in.
-    static let onFire = Color(hex: 0x2A0E00)
+/// Wrapped's colours. Dark is black with white type, the way people who use dark mode want it;
+/// light is near-white with near-black type. Amber is only an accent: the year, a stripe, a
+/// button, a ring.
+struct WrappedPalette: Equatable {
+    let dark: Bool
+    let background: Color
+    let text: Color
+    let soft: Color
+    let faint: Color
+    let card: Color
+    let accent: Color
+    let onAccent: Color
+    let vinyl: Color
+
+    static let darkPalette = WrappedPalette(
+        dark: true, background: .black, text: .white, soft: Color.white.opacity(0.62),
+        faint: Color.white.opacity(0.08), card: Color(hex: 0x141414), accent: Color(hex: 0xFFA726),
+        onAccent: Color(hex: 0x1A0E00), vinyl: Color(hex: 0x242424))
+
+    static let lightPalette = WrappedPalette(
+        dark: false, background: Color(hex: 0xFAFAFA), text: Color(hex: 0x121212),
+        soft: Color(hex: 0x121212).opacity(0.62), faint: Color.black.opacity(0.06),
+        card: Color(hex: 0xEFEFEF), accent: Color(hex: 0xEF6C00), onAccent: .white,
+        vinyl: Color(hex: 0x161616))
+
+    static func of(dark: Bool) -> WrappedPalette { dark ? darkPalette : lightPalette }
 }
 
-/// Where a page's glow sits, as a fraction of its width and height.
-struct WrappedGlow: Equatable {
-    let x: CGFloat
-    let y: CGFloat
+private struct WrappedPaletteKey: EnvironmentKey {
+    static let defaultValue = WrappedPalette.darkPalette
 }
 
-/// Every Wrapped page stands on this: black, one slow amber glow and embers drifting up. One
-/// clock drives the glow's breathing and every ember, drawn in a single canvas.
+extension EnvironmentValues {
+    var wrappedPalette: WrappedPalette {
+        get { self[WrappedPaletteKey.self] }
+        set { self[WrappedPaletteKey.self] = newValue }
+    }
+}
+
+/// The scoreboard face for every big number: condensed, bold and leaning.
+enum WrappedSport {
+    static func font(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .bold).width(.condensed).italic()
+    }
+
+    static func uiFont(_ size: CGFloat) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: .bold, width: .condensed)
+        guard let italic = base.fontDescriptor.withSymbolicTraits(.traitItalic) else { return base }
+        return UIFont(descriptor: italic, size: size)
+    }
+}
+
+/// Every Wrapped page stands on this: the plain background with Blaze flames and notes drifting up.
 struct WrappedPage<Content: View>: View {
-    var glow = WrappedGlow(x: 0.5, y: 0.35)
-    var embers = 22
+    var particles = 14
     @ViewBuilder var content: () -> Content
+    @Environment(\.wrappedPalette) private var palette
 
     var body: some View {
         ZStack {
-            Color.black
-            TimelineView(.animation) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                Canvas { ctx, size in
-                    WrappedPaint.glow(ctx, size: size, glow: glow, t: t)
-                    WrappedPaint.embers(ctx, size: size, count: embers, t: t)
-                }
-            }
-            .allowsHitTesting(false)
+            palette.background
+            WrappedParticles(count: particles)
             content()
         }
     }
 }
 
-/// The drawing behind every page, kept out of the views so it costs no layout.
-enum WrappedPaint {
-    static func glow(_ ctx: GraphicsContext, size: CGSize, glow: WrappedGlow, t: Double) {
-        // Breathes between 75 % and 100 % over 6.4 s.
-        let breathe = 0.875 + 0.125 * sin(t * 2 * .pi / 6.4)
-        let center = CGPoint(x: size.width * glow.x, y: size.height * glow.y)
-        let radius = max(size.width, size.height) * 0.62
-        let gradient = Gradient(colors: [
-            WrappedColors.amber.opacity(0.34 * breathe),
-            WrappedColors.ember.opacity(0.14 * breathe),
-            .clear,
-        ])
-        ctx.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
-                 with: .radialGradient(gradient, center: center, startRadius: 0, endRadius: radius))
+/// Small Blaze flames and music notes floating up, tilting as they go. Mostly in the text colour at
+/// a whisper, a few in amber. One clock drives them all, drawn in a single canvas.
+struct WrappedParticles: View {
+    let count: Int
+    @Environment(\.wrappedPalette) private var palette
+
+    private struct Particle {
+        let x, y, size, speed, wobble, phase, alpha: Double
+        let flame, warm: Bool
     }
 
-    private struct Ember {
-        let x, y, radius, speed, sway, warmth, alpha: Double
-    }
+    private static var cache: [Int: [Particle]] = [:]
 
-    private static var cache: [Int: [Ember]] = [:]
-
-    private static func embers(_ count: Int) -> [Ember] {
+    private static func particles(_ count: Int) -> [Particle] {
         if let hit = cache[count] { return hit }
-        var random = SeededRandom(seed: UInt64(count * 31 + 7))
+        var random = SeededRandom(seed: UInt64(count * 17 + 3))
         let made = (0..<count).map { _ in
-            Ember(x: random.next(), y: random.next(), radius: 1.2 + random.next() * 2.8,
-                  speed: 0.025 + random.next() * 0.06, sway: random.next() * 6.28,
-                  warmth: random.next(), alpha: 0.35 + random.next() * 0.5)
+            Particle(x: 0.06 + random.next() * 0.88, y: random.next(), size: 12 + random.next() * 14,
+                     speed: 0.012 + random.next() * 0.022, wobble: 0.3 + random.next() * 0.5,
+                     phase: random.next() * 6.28, alpha: 0.10 + random.next() * 0.10,
+                     flame: random.next() < 0.4, warm: random.next() < 0.3)
         }
         cache[count] = made
         return made
     }
 
-    /// Small sparks rising and swaying, like embers off a fire.
-    static func embers(_ ctx: GraphicsContext, size: CGSize, count: Int, t: Double) {
-        let seconds = t.truncatingRemainder(dividingBy: 600)
-        for e in embers(count) {
-            let y = ((e.y - seconds * e.speed).truncatingRemainder(dividingBy: 1) + 1).truncatingRemainder(dividingBy: 1)
-            let x = e.x + sin(seconds * 0.7 + e.sway) * 0.018
-            // Brightest low down, fading out as they rise.
-            let fade = min(max(y * 1.3, 0), 1)
-            let color = e.warmth < 0.5 ? WrappedColors.amber : WrappedColors.deep
-            let c = CGPoint(x: x * size.width, y: y * size.height)
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - e.radius, y: c.y - e.radius, width: e.radius * 2, height: e.radius * 2)),
-                     with: .color(color.opacity(e.alpha * fade)))
+    var body: some View {
+        let strength = palette.dark ? 1.0 : 0.75
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
+            Canvas { ctx, size in
+                var flame = ctx.resolve(Image(bundleImage: "blaze_logo_white").renderingMode(.template))
+                var note = ctx.resolve(Image(systemName: "music.note"))
+                for p in Self.particles(count) {
+                    let y = ((p.y - t * p.speed).truncatingRemainder(dividingBy: 1) + 1).truncatingRemainder(dividingBy: 1)
+                    let x = p.x + sin(t * p.wobble + p.phase) * 0.02
+                    // Fade in at the bottom edge and out at the top, so nothing pops.
+                    let edge = min(max(min(y / 0.12, (1 - y) / 0.12, 1), 0), 1)
+                    var c = ctx
+                    c.translateBy(x: x * size.width, y: y * size.height)
+                    c.rotate(by: .degrees(sin(t * p.wobble * 0.8 + p.phase) * 16))
+                    c.opacity = min(p.alpha * (p.warm ? 1.7 : 1) * edge * strength, 1)
+                    let rect = CGRect(x: -p.size / 2, y: -p.size / 2, width: p.size, height: p.size)
+                    let tint = p.warm ? palette.accent : palette.text
+                    if p.flame {
+                        flame.shading = .color(tint)
+                        c.draw(flame, in: rect)
+                    } else {
+                        note.shading = .color(tint)
+                        c.draw(note, in: rect)
+                    }
+                }
+            }
         }
+        .allowsHitTesting(false)
     }
 }
 
-/// The same sparks on every visit, so a page never reshuffles its embers.
+/// The same particles on every visit, so a page never reshuffles them.
 struct SeededRandom {
     private var state: UInt64
     init(seed: UInt64) { state = seed &+ 0x9E37_79B9_7F4A_7C15 }
@@ -115,14 +148,14 @@ private struct WrappedReveal: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : 28)
+            .offset(y: on ? 0 : 26)
             .onAppear { if visible { show() } }
             .onChange(of: visible) { _, now in if now { show() } }
     }
 
     private func show() {
         guard !on else { return }
-        withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.7).delay(delay)) { on = true }
+        withAnimation(.timingCurve(0.2, 0.9, 0.2, 1, duration: 0.64).delay(delay)) { on = true }
     }
 }
 
@@ -136,10 +169,11 @@ extension View {
 /// The line above a number or a reveal.
 struct WrappedHeadline: View {
     let text: String
+    @Environment(\.wrappedPalette) private var palette
     var body: some View {
         Text(text)
             .font(.system(size: 24, weight: .semibold))
-            .foregroundStyle(WrappedColors.text)
+            .foregroundStyle(palette.text)
             .multilineTextAlignment(.center)
             .lineSpacing(4)
             .padding(.horizontal, 28)
@@ -148,158 +182,372 @@ struct WrappedHeadline: View {
 
 struct WrappedSubline: View {
     let text: String
+    @Environment(\.wrappedPalette) private var palette
     var body: some View {
         Text(text)
             .font(.system(size: 17))
-            .foregroundStyle(WrappedColors.soft)
+            .foregroundStyle(palette.soft)
             .multilineTextAlignment(.center)
             .lineSpacing(4)
             .padding(.horizontal, 28)
     }
 }
 
-/// A big count in the Blaze gradient. It is sized once for its final value, so the counting
-/// up never makes it jump in size.
-struct FireNumber: View {
-    let shown: String
-    let finalText: String
-    var maxSize: CGFloat = 120
-
-    var body: some View {
-        let size = Self.fit(finalText, maxSize: maxSize, width: UIScreen.main.bounds.width - 40)
-        Text(shown)
-            .font(.system(size: size, weight: .black))
-            .tracking(-2)
-            .foregroundStyle(WrappedColors.fire)
-            .lineLimit(1)
-            .fixedSize()
-            .frame(maxWidth: .infinity)
-            .frame(height: size * 1.12)
+/// How a scoreboard number is laid out: one cell per character, each digit as wide as the widest
+/// of its own script's ten digits so the drums never shift sideways.
+struct WrappedScoreLayout: Equatable {
+    struct Cell: Equatable {
+        let x: CGFloat
+        let width: CGFloat
+        /// The digit's value, or -1 for a separator.
+        let digit: Int
+        /// For a digit, its script's ten digits 0…9; otherwise the one character.
+        let glyphs: [String]
     }
 
-    static func fit(_ text: String, maxSize: CGFloat, width: CGFloat) -> CGFloat {
-        var size = maxSize
-        while size > 24 {
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: size, weight: .black), .kern: -2.0,
-            ]
-            if (text as NSString).size(withAttributes: attributes).width <= width { break }
-            size *= 0.92
+    let cells: [Cell]
+    let width: CGFloat
+    let height: CGFloat
+    let fontSize: CGFloat
+
+    static func make(_ text: String, maxSize: CGFloat, width maxWidth: CGFloat) -> WrappedScoreLayout {
+        func build(_ size: CGFloat) -> WrappedScoreLayout {
+            let font = WrappedSport.uiFont(size)
+            func measure(_ s: String) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
+            var x: CGFloat = 0
+            var cells: [Cell] = []
+            for ch in text {
+                if let value = ch.wholeNumberValue, value >= 0, value <= 9, let scalar = ch.unicodeScalars.first,
+                   let zero = Unicode.Scalar(scalar.value - UInt32(value)) {
+                    let glyphs = (0...9).compactMap { Unicode.Scalar(zero.value + UInt32($0)).map { String(Character($0)) } }
+                    let w = glyphs.map(measure).max() ?? 0
+                    cells.append(Cell(x: x, width: w, digit: value, glyphs: glyphs))
+                    x += w
+                } else {
+                    let w = measure(String(ch))
+                    cells.append(Cell(x: x, width: w, digit: -1, glyphs: [String(ch)]))
+                    x += w
+                }
+            }
+            return WrappedScoreLayout(cells: cells, width: x, height: font.lineHeight, fontSize: size)
         }
-        return size
+        var size = maxSize
+        var layout = build(size)
+        while layout.width > maxWidth * 0.94, size > 28 {
+            size *= 0.92
+            layout = build(size)
+        }
+        return layout
     }
 }
 
-/// A number counting up: SwiftUI hands it every value between, so the digits roll.
-struct WrappedCountUp: View, Animatable {
-    var value: Double
-    let finalValue: Int
-    var maxSize: CGFloat = 120
+/// A big number that rolls in like a stadium scoreboard: every digit spins on its own drum, the
+/// right ones faster, and they settle left to right. On landing it punches once and an amber speed
+/// stripe slides in under it. Works in any script's digits.
+struct WrappedScoreNumber: View {
+    let text: String
+    let play: Bool
+    var maxSize: CGFloat = 128
+    var color: Color?
+    var stripe = true
+    var duration: Double = 2.1
+    @Environment(\.wrappedPalette) private var palette
+    @State private var roll: Double = 0
+    @State private var land: Double = 0
 
-    var animatableData: Double {
-        get { value }
-        set { value = newValue }
+    var body: some View {
+        let layout = WrappedScoreLayout.make(text, maxSize: maxSize, width: UIScreen.main.bounds.width - 48)
+        let overhang = layout.height * 0.12
+        WrappedScoreCanvas(roll: roll, land: land, layout: layout, color: color ?? palette.text,
+                           accent: palette.accent, stripe: stripe)
+            .frame(width: layout.width + overhang * 2, height: layout.height + 2 + 7)
+            .frame(maxWidth: .infinity)
+            .onAppear { start() }
+            .onChange(of: play) { _, _ in start() }
+            .onChange(of: text) { _, _ in
+                roll = 0
+                land = 0
+                start()
+            }
+    }
+
+    private func start() {
+        guard play, roll < 1 else { return }
+        withAnimation(.linear(duration: duration)) {
+            roll = 1
+        } completion: {
+            withAnimation(.interpolatingSpring(stiffness: 420, damping: 2 * 0.42 * sqrt(420))) { land = 1 }
+        }
+    }
+}
+
+/// The drawing of a scoreboard number, handed every in-between value of the roll and the landing.
+struct WrappedScoreCanvas: View, Animatable {
+    var roll: Double
+    var land: Double
+    let layout: WrappedScoreLayout
+    let color: Color
+    let accent: Color
+    let stripe: Bool
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(roll, land) }
+        set {
+            roll = newValue.first
+            land = newValue.second
+        }
+    }
+
+    /// Fast start, long soft settle.
+    static func settle(_ x: Double) -> Double {
+        let t = min(max(x, 0), 1)
+        return 1 - pow(1 - t, 4)
     }
 
     var body: some View {
-        FireNumber(shown: Int(value.rounded(.down)).formatted(), finalText: finalValue.formatted(), maxSize: maxSize)
+        let punch = sin(Double.pi * min(max(land, 0), 1)) * 0.07
+        Canvas { ctx, _ in
+            let h = layout.height
+            let overhang = h * 0.12
+            let font = WrappedSport.font(layout.fontSize)
+            let digits = layout.cells.filter { $0.digit >= 0 }.count
+            var k = 0
+            for cell in layout.cells {
+                let left = overhang + cell.x
+                if cell.digit < 0 {
+                    var c = ctx
+                    c.opacity = min(max(roll, 0), 1)
+                    c.draw(Text(verbatim: cell.glyphs[0]).font(font).foregroundStyle(color),
+                           at: CGPoint(x: left + cell.width / 2, y: h / 2), anchor: .center)
+                    continue
+                }
+                // Digits settle left to right: the first lands at 72 % of the roll, the last at 100 %.
+                let end = digits > 1 ? 0.72 + 0.28 * Double(k) / Double(digits - 1) : 1
+                let local = Self.settle(roll / end)
+                let travel = 10 * Double(2 + k) + Double(cell.digit)
+                let pos = local * travel
+                let whole = Int(pos.rounded(.down))
+                let frac = pos - Double(whole)
+                var c = ctx
+                c.clip(to: Path(CGRect(x: left - overhang, y: 0, width: cell.width + overhang * 2, height: h)))
+                // The leaving digit fades as the arriving one firms up, so a spinning drum reads as a
+                // soft blur instead of sliced glyphs.
+                var a = c
+                a.opacity = 1 - frac
+                a.draw(Text(verbatim: cell.glyphs[whole % 10]).font(font).foregroundStyle(color),
+                       at: CGPoint(x: left + cell.width / 2, y: h / 2 - frac * h * 0.6), anchor: .center)
+                if frac > 0.001 {
+                    var b = c
+                    b.opacity = frac
+                    b.draw(Text(verbatim: cell.glyphs[(whole + 1) % 10]).font(font).foregroundStyle(color),
+                           at: CGPoint(x: left + cell.width / 2, y: h / 2 + (1 - frac) * h * 0.6), anchor: .center)
+                }
+                k += 1
+            }
+            if stripe {
+                let grow = min(max(land, 0), 1)
+                if grow > 0 {
+                    let top = h + 2
+                    let stripeHeight: CGFloat = 7
+                    let slant = stripeHeight * 1.1
+                    func bar(_ from: CGFloat, _ width: CGFloat, _ alpha: Double) {
+                        var path = Path()
+                        path.move(to: CGPoint(x: from + slant, y: top))
+                        path.addLine(to: CGPoint(x: from + slant + width, y: top))
+                        path.addLine(to: CGPoint(x: from + width, y: top + stripeHeight))
+                        path.addLine(to: CGPoint(x: from, y: top + stripeHeight))
+                        path.closeSubpath()
+                        ctx.fill(path, with: .color(accent.opacity(alpha)))
+                    }
+                    let full = layout.width
+                    let start = overhang + (full - full * 0.62) / 2
+                    bar(start, full * 0.42 * grow, 1)
+                    bar(start + full * 0.42 + stripeHeight * 1.4, full * 0.12 * grow, 0.55)
+                    bar(start + full * 0.54 + stripeHeight * 2.8, full * 0.05 * grow, 0.3)
+                }
+            }
+        }
+        .scaleEffect(1 + punch)
     }
 }
 
-/// Artwork with a Blaze ring. Under the picture sits a gradient tile with an icon, so a missing
-/// or failed picture still looks deliberate instead of empty.
+/// Artwork with a quiet tile underneath, so a missing or failed picture still looks deliberate. No
+/// ring on small pictures; `ring` draws a thin amber one on the big ones.
 struct WrappedArt: View {
     let url: URL?
     let size: CGFloat
     let circle: Bool
-    var ring: CGFloat = 2
+    var ring: CGFloat = 0
+    @Environment(\.wrappedPalette) private var palette
 
     var body: some View {
-        let corner = size * 0.1
-        let inset = ring + 3
+        let inset = ring > 0 ? ring + 4 : 0
+        let inner = size - inset * 2
         ZStack {
-            LinearGradient(colors: [WrappedColors.amber.opacity(0.35), WrappedColors.deep.opacity(0.25)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            palette.card
             Image(systemName: circle ? "person.fill" : "music.note")
-                .font(.system(size: size * 0.3, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.55))
+                .font(.system(size: inner * 0.3, weight: .semibold))
+                .foregroundStyle(palette.soft)
             if url != nil {
-                RemoteImage(url: url, size: size, logo: false) { Color.clear }
+                RemoteImage(url: url, size: inner, logo: false) { Color.clear }
             }
         }
-        .frame(width: size - inset * 2, height: size - inset * 2)
-        .clipShape(circle ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: max(corner - 3, 2), style: .continuous)))
+        .frame(width: inner, height: inner)
+        .clipShape(circle ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: inner * 0.08, style: .continuous)))
         .frame(width: size, height: size)
         .overlay {
-            if circle {
-                Circle().strokeBorder(WrappedColors.fire, lineWidth: ring)
-            } else {
-                RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(WrappedColors.fire, lineWidth: ring)
+            if ring > 0 {
+                if circle {
+                    Circle().strokeBorder(palette.accent, lineWidth: ring)
+                } else {
+                    RoundedRectangle(cornerRadius: size * 0.08, style: .continuous).strokeBorder(palette.accent, lineWidth: ring)
+                }
             }
         }
     }
 }
 
-/// A hero picture with a warm glow behind it.
-struct GlowingArt: View {
+/// Thin amber rings breathing out from behind a circle, like sound leaving a speaker.
+struct WrappedSoundRings: View {
+    let baseRadius: CGFloat
+    var period: Double = 2.4
+    var strength: Double = 1
+    @Environment(\.wrappedPalette) private var palette
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+            Canvas { ctx, size in
+                let c = CGPoint(x: size.width / 2, y: size.height / 2)
+                for k in 0..<3 {
+                    let p = (t + Double(k) / 3).truncatingRemainder(dividingBy: 1)
+                    let r = baseRadius * (1 + p * 0.85)
+                    ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                               with: .color(palette.accent.opacity(0.30 * (1 - p) * strength)),
+                               lineWidth: 0.6 + 1.4 * (1 - p))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The hero picture of a "your top …" page. A song or an album slides a vinyl record out from
+/// behind its cover, spinning; an artist's photo gets sound rings.
+struct WrappedHeroArt: View {
     let url: URL?
     let size: CGFloat
     let circle: Bool
+    let play: Bool
+    @Environment(\.wrappedPalette) private var palette
+    @State private var out: Double = 0
 
     var body: some View {
-        ZStack {
-            RadialGradient(colors: [WrappedColors.ember.opacity(0.45), .clear], center: .center,
-                           startRadius: 0, endRadius: (size + 40) / 2)
-            WrappedArt(url: url, size: size, circle: circle, ring: 3)
+        Group {
+            if circle {
+                ZStack {
+                    WrappedSoundRings(baseRadius: size / 2, period: 2.4, strength: min(max(out, 0), 1))
+                    WrappedArt(url: url, size: size, circle: true, ring: 2)
+                }
+                .frame(width: size * 1.5, height: size * 1.5)
+            } else {
+                let disc = size * 0.92
+                let slide = size * 0.36
+                ZStack(alignment: .leading) {
+                    TimelineView(.animation) { context in
+                        let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.6) / 3.6
+                        WrappedVinyl(palette: palette)
+                            .frame(width: disc, height: disc)
+                            .rotationEffect(.degrees(turn * 360))
+                    }
+                    .frame(width: disc, height: disc)
+                    .offset(x: (size - disc) / 2 + slide * out)
+                    WrappedArt(url: url, size: size, circle: false)
+                        .shadow(color: .black.opacity(palette.dark ? 0 : 0.25), radius: palette.dark ? 0 : 10, y: 4)
+                }
+                .frame(width: size + slide, height: size, alignment: .leading)
+            }
         }
-        .frame(width: size + 40, height: size + 40)
+        .onAppear { slideOut() }
+        .onChange(of: play) { _, _ in slideOut() }
+    }
+
+    private func slideOut() {
+        guard play, out == 0 else { return }
+        withAnimation(.interpolatingSpring(stiffness: 120, damping: 2 * 0.7 * sqrt(120))) { out = 1 }
     }
 }
 
-/// One row of a top-five list; the first gets a warm card under it.
+/// A black record: grooves, a thin rim, an amber label with the flame, and the spindle hole.
+struct WrappedVinyl: View {
+    let palette: WrappedPalette
+
+    var body: some View {
+        Canvas { ctx, size in
+            let r = min(size.width, size.height) / 2
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            func circle(_ radius: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
+            }
+            ctx.fill(circle(r), with: .color(palette.vinyl))
+            for i in 0..<9 {
+                ctx.stroke(circle(r * (0.40 + CGFloat(i) * 0.066)), with: .color(.white.opacity(0.075)), lineWidth: 1)
+            }
+            ctx.stroke(circle(r - 0.5), with: .color(.white.opacity(palette.dark ? 0.12 : 0)), lineWidth: 1)
+            ctx.fill(circle(r * 0.30), with: .color(palette.accent))
+            var flame = ctx.resolve(Image(bundleImage: "blaze_logo_white").renderingMode(.template))
+            flame.shading = .color(palette.onAccent)
+            let g = r * 0.26
+            ctx.draw(flame, in: CGRect(x: c.x - g / 2, y: c.y - r * 0.22 - g / 2, width: g, height: g))
+            ctx.fill(circle(r * 0.045), with: .color(palette.vinyl))
+        }
+    }
+}
+
+/// One row of a top-five list; the first sits on a card.
 struct WrappedRankRow: View {
     let rank: Int
     let image: URL?
     let title: String
     let subtitle: String
     let circle: Bool
+    @Environment(\.wrappedPalette) private var palette
 
     var body: some View {
         let first = rank == 1
         HStack(spacing: 0) {
             Text("\(rank)")
-                .font(.system(size: first ? 34 : 28, weight: .black))
-                .foregroundStyle(WrappedColors.fire)
+                .font(WrappedSport.font(first ? 36 : 30))
+                .foregroundStyle(first ? palette.accent : palette.soft)
                 .frame(width: 40)
             Spacer().frame(width: 12)
-            WrappedArt(url: image, size: first ? 64 : 54, circle: circle, ring: 1.5)
+            WrappedArt(url: image, size: first ? 62 : 52, circle: circle)
             Spacer().frame(width: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: first ? 18 : 16, weight: .bold))
-                    .foregroundStyle(WrappedColors.text)
+                    .foregroundStyle(palette.text)
                     .lineLimit(1)
                 Text(subtitle)
                     .font(.system(size: 14))
-                    .foregroundStyle(WrappedColors.soft)
+                    .foregroundStyle(palette.soft)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, first ? 12 : 8)
-        .background(first ? WrappedColors.amber.opacity(0.14) : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(first ? palette.card : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 
 /// A page laid out as a centred column over `WrappedPage`.
 struct WrappedColumn<Content: View>: View {
-    var glow = WrappedGlow(x: 0.5, y: 0.35)
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        WrappedPage(glow: glow) {
+        WrappedPage {
             VStack(spacing: 0) { content() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.vertical, 24)
@@ -307,162 +555,184 @@ struct WrappedColumn<Content: View>: View {
     }
 }
 
-/// A gently swaying logo, for the first and last pages.
-struct WrappedFloatingLogo: View {
+/// The flame logo, alive: it springs in with a twist, then beats like a kick drum while thin amber
+/// sound rings leave it. No glow behind it.
+struct WrappedPulseLogo: View {
     let size: CGFloat
-    @State private var lifted = false
+    @State private var enter: Double = 0
 
     var body: some View {
         ZStack {
-            RadialGradient(colors: [WrappedColors.amber.opacity(0.5), .clear], center: .center,
-                           startRadius: 0, endRadius: size * 0.85)
-            Image(bundleImage: "blaze_logo")
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .offset(y: lifted ? 6 : -6)
+            WrappedSoundRings(baseRadius: size * 0.48, period: 1.5, strength: min(max(enter, 0), 1))
+            TimelineView(.animation) { context in
+                let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.5) / 1.5
+                let beat = t < 0.1 ? t / 0.1 : exp(-(t - 0.1) * 10)
+                let e = enter
+                Image(bundleImage: "blaze_logo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+                    .scaleEffect((0.4 + 0.6 * e) * (1 + 0.06 * beat * min(max(e, 0), 1)))
+                    .rotationEffect(.degrees((1 - e) * -28))
+                    .opacity(min(max(e, 0), 1))
+            }
         }
-        .frame(width: size * 1.7, height: size * 1.7)
+        .frame(width: size * 1.9, height: size * 1.9)
         .onAppear {
-            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { lifted = true }
+            withAnimation(.interpolatingSpring(stiffness: 200, damping: 2 * 0.5 * sqrt(200))) { enter = 1 }
         }
     }
 }
 
-/// The bold call-to-action pill, in the Blaze gradient.
-struct WrappedFirePill<Label: View>: View {
+/// A small up-arrow that nudges upward, telling people the next page is a swipe away.
+struct WrappedSwipeHint: View {
+    @Environment(\.wrappedPalette) private var palette
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
+            let eased = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
+            let up = eased < 0.5 ? eased * 2 : 2 - eased * 2
+            Image(systemName: "chevron.up")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(palette.soft)
+                .frame(width: 30, height: 30)
+                .offset(y: -8 * up)
+                .opacity(0.35 + 0.5 * up)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The one call-to-action on a page: a solid amber pill.
+struct WrappedAccentPill<Label: View>: View {
     let action: () -> Void
     @ViewBuilder var label: () -> Label
+    @Environment(\.wrappedPalette) private var palette
 
     var body: some View {
         Button(action: action) {
             label()
                 .padding(.horizontal, 36)
                 .frame(height: 54)
-                .background(WrappedColors.fire)
+                .background(palette.accent)
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
     }
 }
 
-/// The words on a fire pill.
+/// The words on an accent pill.
 struct WrappedPillText: View {
     let text: String
+    @Environment(\.wrappedPalette) private var palette
     var body: some View {
-        Text(text).font(.system(size: 17, weight: .black)).foregroundStyle(WrappedColors.onFire)
+        Text(text).font(.system(size: 17, weight: .black)).foregroundStyle(palette.onAccent)
     }
 }
 
-/// The cover of the year's playlist, drawn here rather than shipped as a picture: the Blaze
-/// gradient, rings like the Together orbit, the glyph, BLAZIFY / WRAPPED and the year.
+/// The cover of the year's playlist, drawn here rather than shipped as a picture: black, faint
+/// rings, the amber glyph, BLAZIFY / WRAPPED and the year in amber.
 enum WrappedCover {
     static func render(year: Int, size: CGFloat = 1024) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
+        let amber = UIColor(red: 1, green: 0xA7 / 255, blue: 0x26 / 255, alpha: 1)
         return UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format).image { context in
             let cg = context.cgContext
             let s = size
-            let colors = [UIColor(red: 1, green: 0xB7 / 255, blue: 0x4D / 255, alpha: 1).cgColor,
-                          UIColor(red: 1, green: 0x70 / 255, blue: 0x43 / 255, alpha: 1).cgColor,
-                          UIColor(red: 0xD8 / 255, green: 0x43 / 255, blue: 0x15 / 255, alpha: 1).cgColor] as CFArray
-            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.55, 1]) {
-                cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: s, y: s), options: [])
-            }
+            cg.setFillColor(UIColor(white: 0x0B / 255, alpha: 1).cgColor)
+            cg.fill(CGRect(x: 0, y: 0, width: s, height: s))
 
-            let cx = s * 0.78
-            let cy = s * 0.26
-            cg.setLineWidth(s * 0.006)
-            for (r, a) in [(0.16, 0.55), (0.27, 0.35), (0.40, 0.22), (0.55, 0.12)] as [(CGFloat, CGFloat)] {
+            let cx = s * 0.80
+            let cy = s * 0.24
+            cg.setLineWidth(s * 0.004)
+            for (r, a) in [(0.14, 0.16), (0.25, 0.11), (0.38, 0.07), (0.53, 0.04)] as [(CGFloat, CGFloat)] {
                 cg.setStrokeColor(UIColor.white.withAlphaComponent(a).cgColor)
                 cg.strokeEllipse(in: CGRect(x: cx - s * r, y: cy - s * r, width: s * r * 2, height: s * r * 2))
             }
-            cg.setFillColor(UIColor.white.cgColor)
-            let d1 = CGPoint(x: cx - s * 0.27 * 0.71, y: cy + s * 0.27 * 0.71)
-            cg.fillEllipse(in: CGRect(x: d1.x - s * 0.022, y: d1.y - s * 0.022, width: s * 0.044, height: s * 0.044))
-            cg.setFillColor(UIColor.white.withAlphaComponent(0.67).cgColor)
-            let d2 = CGPoint(x: cx + s * 0.40, y: cy + s * 0.04)
-            cg.fillEllipse(in: CGRect(x: d2.x - s * 0.016, y: d2.y - s * 0.016, width: s * 0.032, height: s * 0.032))
+            cg.setFillColor(amber.cgColor)
+            let d = CGPoint(x: cx - s * 0.25 * 0.71, y: cy + s * 0.25 * 0.71)
+            cg.fillEllipse(in: CGRect(x: d.x - s * 0.018, y: d.y - s * 0.018, width: s * 0.036, height: s * 0.036))
 
             if let glyph = UIImage(named: "blaze_logo_white") {
-                glyph.withTintColor(.white, renderingMode: .alwaysOriginal).draw(in: CGRect(x: s * 0.07, y: s * 0.07, width: s * 0.11, height: s * 0.11))
+                glyph.withTintColor(amber, renderingMode: .alwaysOriginal)
+                    .draw(in: CGRect(x: s * 0.07, y: s * 0.07, width: s * 0.11, height: s * 0.11))
             }
 
-            func draw(_ text: String, size: CGFloat, weight: UIFont.Weight, kern: CGFloat, color: UIColor, x: CGFloat, baseline: CGFloat) {
-                let font = UIFont.systemFont(ofSize: size, weight: weight)
+            func draw(_ text: String, font: UIFont, kern: CGFloat, color: UIColor, x: CGFloat, baseline: CGFloat) {
                 let attributes: [NSAttributedString.Key: Any] = [.font: font, .kern: kern, .foregroundColor: color]
                 (text as NSString).draw(at: CGPoint(x: x, y: baseline - font.ascender), withAttributes: attributes)
             }
-            draw("BLAZIFY", size: s * 0.05, weight: .bold, kern: s * 0.05 * 0.32, color: .white,
-                 x: s * 0.07 + s * 0.135, baseline: s * 0.07 + s * 0.075)
-            draw("WRAPPED", size: s * 0.15, weight: .black, kern: -s * 0.0015, color: .white,
-                 x: s * 0.065, baseline: s * 0.70)
-            draw(String(year), size: s * 0.27, weight: .black, kern: -s * 0.008,
-                 color: UIColor(red: 0x2A / 255, green: 0x0E / 255, blue: 0, alpha: 1),
-                 x: s * 0.055, baseline: s * 0.93)
+            draw("BLAZIFY", font: .systemFont(ofSize: s * 0.05, weight: .bold), kern: s * 0.05 * 0.32,
+                 color: UIColor.white.withAlphaComponent(190 / 255), x: s * 0.07 + s * 0.135, baseline: s * 0.07 + s * 0.075)
+            draw("WRAPPED", font: .systemFont(ofSize: s * 0.15, weight: .black), kern: -s * 0.0015,
+                 color: .white, x: s * 0.065, baseline: s * 0.70)
+            draw(String(year), font: WrappedSport.uiFont(s * 0.30), kern: 0, color: amber, x: s * 0.055, baseline: s * 0.94)
         }
     }
 }
 
-/// The Home card that offers Wrapped: the Blaze gradient, rings, the year and an Open pill.
+/// The Home card that offers Wrapped. It sits on the app's own card colour, so it is dark in dark
+/// mode and light in light mode, with amber only on the year, the glyph and the Open button.
 struct WrappedHomeCard: View {
     let ready: Bool
     let onOpen: () -> Void
+    @Environment(\.palette) private var appPalette
 
     var body: some View {
+        let palette = WrappedPalette.of(dark: appPalette.dark)
         let year = WrappedYear.year()
+        let onContainer = appPalette.onSurface
         ZStack(alignment: .bottomTrailing) {
-            LinearGradient(colors: [Color(hex: 0xFFA726), Color(hex: 0xFF7043), Color(hex: 0xD84315)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            appPalette.surface
             GeometryReader { geo in
                 let h = geo.size.height
-                let c = CGPoint(x: geo.size.width * 0.86, y: h * 0.22)
-                let radii: [CGFloat] = [0.30, 0.52, 0.76]
-                let alphas: [Double] = [0.35, 0.22, 0.12]
+                let c = CGPoint(x: geo.size.width * 0.88, y: h * 0.2)
+                let radii: [CGFloat] = [0.28, 0.50, 0.74]
                 ForEach(0..<3, id: \.self) { i in
                     Circle()
-                        .stroke(Color.white.opacity(alphas[i]), lineWidth: 1.5)
+                        .stroke(onContainer.opacity(0.07), lineWidth: 1)
                         .frame(width: h * radii[i] * 2, height: h * radii[i] * 2)
                         .position(c)
                 }
             }
             Text(verbatim: String(year))
-                .font(.system(size: 84, weight: .black))
-                .tracking(-3)
-                .foregroundStyle(WrappedColors.onFire.opacity(0.22))
-                .padding(.trailing, 12)
+                .font(WrappedSport.font(92))
+                .foregroundStyle(palette.accent.opacity(0.16))
+                .padding(.trailing, 14)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     Image(bundleImage: "blaze_logo_white")
                         .renderingMode(.template)
                         .resizable().scaledToFit()
-                        .foregroundStyle(.white)
+                        .foregroundStyle(palette.accent)
                         .frame(width: 18, height: 18)
                     Text(verbatim: "BLAZIFY · " + String(localized: "Wrapped").uppercased() + " \(year)")
                         .font(.system(size: 12, weight: .bold))
                         .tracking(2)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(onContainer.opacity(0.7))
                 }
                 Spacer().frame(height: 12)
                 Text("YOUR WRAPPED IS READY!")
                     .font(.system(size: 24, weight: .black))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(onContainer)
                 Spacer().frame(height: 4)
                 Text("Time to see what you loved all this year…")
                     .font(.system(size: 14))
-                    .foregroundStyle(Color.white.opacity(0.85))
+                    .foregroundStyle(onContainer.opacity(0.65))
                 Spacer().frame(height: 16)
                 Button(action: onOpen) {
                     Group {
                         if ready {
-                            Text("Open").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                            Text("Open").font(.system(size: 15, weight: .bold)).foregroundStyle(palette.onAccent)
                         } else {
-                            BlazeLoader(size: 18, tint: .white)
+                            BlazeLoader(size: 18, tint: palette.onAccent)
                         }
                     }
                     .padding(.horizontal, 26)
                     .padding(.vertical, 11)
-                    .background(Color(hex: 0x1A0A00).opacity(ready ? 1 : 0.5))
+                    .background(palette.accent.opacity(ready ? 1 : 0.4))
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)

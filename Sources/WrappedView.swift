@@ -12,6 +12,10 @@ struct WrappedView: View {
     @ObservedObject private var store = WrappedStore.shared
     @StateObject private var audio = WrappedAudio()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.palette) private var appPalette
+    /// Where the pages are scrolled to, page by page with the fraction between. Kept out of this
+    /// view's own state, so a swipe redraws only the counter on the edge and not every page.
+    @State private var scroll = WrappedScrollTracker()
     @State private var page: WrappedPageKind? = .welcome
     @State private var message: WrappedMessage?
     /// Whether the app's own music was playing when Wrapped opened, to start it again after.
@@ -20,25 +24,52 @@ struct WrappedView: View {
     private var pages: [WrappedPageKind] { WrappedPageKind.allCases }
 
     var body: some View {
+        let palette = WrappedPalette.of(dark: appPalette.dark)
         VStack(spacing: 0) {
-            topBar
-            ScrollView(.vertical) {
-                LazyVStack(spacing: 0) {
-                    ForEach(pages) { kind in
-                        content(kind)
-                            .containerRelativeFrame([.horizontal, .vertical])
-                            .id(kind)
+            topBar(palette)
+            ZStack {
+                ScrollView(.vertical) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(pages.enumerated()), id: \.element) { index, kind in
+                            content(kind)
+                                .containerRelativeFrame([.horizontal, .vertical])
+                                .background {
+                                    GeometryReader { geo in
+                                        Color.clear.preference(
+                                            key: WrappedScrollKey.self,
+                                            value: CGFloat(index) - geo.frame(in: .scrollView).minY / max(geo.size.height, 1))
+                                    }
+                                }
+                                .modifier(WrappedSinkBack(dark: palette.dark))
+                                .id(kind)
+                        }
                     }
+                    .scrollTargetLayout()
                 }
-                .scrollTargetLayout()
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: $page)
+                .scrollIndicators(.hidden)
+                .onPreferenceChange(WrappedScrollKey.self) { value in
+                    if let value { scroll.position = value }
+                }
+
+                WrappedProgress(tracker: scroll, count: pages.count)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .allowsHitTesting(false)
+
+                let index = page.flatMap { pages.firstIndex(of: $0) } ?? 0
+                if index >= 2, index < pages.count - 1 {
+                    WrappedSwipeHint()
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, 18)
+                        .transition(.opacity.animation(.easeIn(duration: 0.6).delay(1.8)))
+                        .id(index)
+                }
             }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $page)
-            .scrollIndicators(.hidden)
             .ignoresSafeArea(edges: .bottom)
         }
-        .background(Color.black.ignoresSafeArea())
-        .preferredColorScheme(.dark)
+        .background(palette.background.ignoresSafeArea())
+        .environment(\.wrappedPalette, palette)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onAppear {
@@ -62,12 +93,12 @@ struct WrappedView: View {
         }
     }
 
-    private var topBar: some View {
+    private func topBar(_ palette: WrappedPalette) -> some View {
         HStack(spacing: 0) {
             Button(action: onClose) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(palette.text)
                     .frame(width: 48, height: 48)
             }
             .accessibilityLabel(Text("Back"))
@@ -77,18 +108,18 @@ struct WrappedView: View {
                     .renderingMode(.template)
                     .resizable().scaledToFit()
                     .frame(width: 18, height: 18)
-                    .foregroundStyle(WrappedColors.amber)
+                    .foregroundStyle(palette.accent)
                 Text(verbatim: "BLAZIFY " + String(localized: "Wrapped").uppercased() + " \(WrappedYear.year())")
                     .font(.system(size: 13, weight: .bold))
                     .tracking(2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(palette.text)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
             Button { audio.toggleMute() } label: {
                 Image(systemName: audio.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(palette.text)
                     .frame(width: 48, height: 48)
             }
             .accessibilityLabel(Text(verbatim: "Mute"))
@@ -114,15 +145,14 @@ struct WrappedView: View {
         case .welcome:
             WrappedIntroPage { go(to: .minutesTease) }
         case .minutesTease:
-            WrappedMinutesTeasePage(message: message, isDataReady: store.isDataReady) {
+            WrappedMinutesTeasePage(message: message, isDataReady: store.isDataReady, isVisible: visible(kind)) {
                 go(to: .minutesReveal)
             }
         case .minutesReveal:
             WrappedMinutesPage(message: message, totalMinutes: stats.totalMinutes, isVisible: visible(kind))
         case .totalSongs:
             WrappedCountPage(title: String(localized: "You've listened to"), count: stats.uniqueSongs,
-                             subtitle: String(localized: "unique songs!"), isVisible: visible(kind),
-                             glow: WrappedGlow(x: 0.15, y: 0.25))
+                             subtitle: String(localized: "unique songs!"), isVisible: visible(kind))
         case .topSong:
             let song = stats.topSongs.first
             WrappedHeroPage(title: String(localized: "Your most played song is"),
@@ -130,7 +160,7 @@ struct WrappedView: View {
                             name: song?.track.title ?? String(localized: "No data available"),
                             detail: song?.track.artist,
                             minutesLine: String(localized: "You've listened for \(song?.minutes ?? 0) minutes!"),
-                            isVisible: visible(kind), glow: WrappedGlow(x: 0.5, y: 0.38))
+                            isVisible: visible(kind))
         case .top5Songs:
             WrappedTopFivePage(title: String(localized: "Your top songs of the year"),
                                items: stats.topSongs.prefix(5).map { song -> WrappedRankItem in
@@ -139,11 +169,10 @@ struct WrappedView: View {
                                    return WrappedRankItem(id: song.id, image: song.track.artURL(size: 160),
                                                           title: song.track.title, subtitle: sub)
                                },
-                               isVisible: visible(kind), glow: WrappedGlow(x: 0.2, y: 0.15), circle: false)
+                               isVisible: visible(kind), circle: false)
         case .totalAlbums:
             WrappedCountPage(title: String(localized: "You've listened to"), count: stats.totalAlbums,
-                             subtitle: String(localized: "unique albums!"), isVisible: visible(kind),
-                             glow: WrappedGlow(x: 0.15, y: 0.75))
+                             subtitle: String(localized: "unique albums!"), isVisible: visible(kind))
         case .topAlbum:
             let album = stats.topAlbum
             WrappedHeroPage(title: String(localized: "Your top album is"),
@@ -151,25 +180,24 @@ struct WrappedView: View {
                             name: album?.title ?? String(localized: "No data available"),
                             detail: album?.artists,
                             minutesLine: String(localized: "You've listened to this album for \(album?.minutes ?? 0) minutes!"),
-                            isVisible: visible(kind), glow: WrappedGlow(x: 0.5, y: 0.36))
+                            isVisible: visible(kind))
         case .top5Albums:
             WrappedTopFivePage(title: String(localized: "Your top 5 albums"),
                                items: stats.topAlbums.prefix(5).map { album in
                                    WrappedRankItem(id: album.id, image: URL(string: album.thumbnail), title: album.title,
                                                    subtitle: String(localized: "\(album.minutes) minutes"))
                                },
-                               isVisible: visible(kind), glow: WrappedGlow(x: 0.85, y: 0.85), circle: false)
+                               isVisible: visible(kind), circle: false)
         case .totalArtists:
             WrappedCountPage(title: String(localized: "You've listened to"), count: stats.uniqueArtists,
-                             subtitle: String(localized: "unique artists!"), isVisible: visible(kind),
-                             glow: WrappedGlow(x: 0.85, y: 0.7))
+                             subtitle: String(localized: "unique artists!"), isVisible: visible(kind))
         case .topArtist:
             let artist = stats.topArtists.first
             WrappedHeroPage(title: String(localized: "Your top artist of the year is"),
                             image: artist?.picture.flatMap { URL(string: $0) }, circle: true,
                             name: artist?.name ?? String(localized: "No data available"), detail: nil,
                             minutesLine: String(localized: "You've listened to them for \(artist?.minutes ?? 0) minutes!"),
-                            isVisible: visible(kind), glow: WrappedGlow(x: 0.5, y: 0.4))
+                            isVisible: visible(kind))
         case .top5Artists:
             WrappedTopFivePage(title: String(localized: "Your top artists of the year"),
                                items: stats.topArtists.map { artist in
@@ -177,11 +205,11 @@ struct WrappedView: View {
                                                    title: artist.name,
                                                    subtitle: String(localized: "\(artist.minutes) minutes"))
                                },
-                               isVisible: visible(kind), glow: WrappedGlow(x: 0.8, y: 0.2), circle: true)
+                               isVisible: visible(kind), circle: true)
         case .playlist:
             WrappedPlaylistPage(store: store, isVisible: visible(kind))
         case .conclusion:
-            WrappedConclusionPage(onClose: onClose)
+            WrappedConclusionPage(isVisible: visible(kind), onClose: onClose)
         }
     }
 }
@@ -189,6 +217,7 @@ struct WrappedView: View {
 /// Wrapped's place on Home: the card in season, and Wrapped itself over everything when opened.
 struct WrappedHomeSlot: View {
     @ObservedObject var player: Player
+    @Environment(\.palette) private var palette
     @ObservedObject private var store = WrappedStore.shared
     @State private var open = false
 
@@ -206,6 +235,66 @@ struct WrappedHomeSlot: View {
                 store.markSeen()
                 open = false
             }
+            .environment(\.palette, palette)
         }
+    }
+}
+
+/// The pages' scroll position, page by page, read by the counter on the edge alone.
+final class WrappedScrollTracker: ObservableObject {
+    @Published var position: CGFloat = 0
+}
+
+/// Every page on screen reports where the pages stand; any one of them is right.
+struct WrappedScrollKey: PreferenceKey {
+    static var defaultValue: CGFloat? = nil
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
+        if value == nil { value = nextValue() }
+    }
+}
+
+/// A page leaving upward sinks back: it shrinks, dims and moves at half speed while the next one
+/// slides over it.
+struct WrappedSinkBack: ViewModifier {
+    let dark: Bool
+
+    func body(content: Content) -> some View {
+        content.visualEffect { effect, proxy in
+            let height = max(proxy.size.height, 1)
+            let gone = min(max(-proxy.frame(in: .scrollView).minY / height, 0), 1)
+            return effect
+                .offset(y: height * gone * 0.55)
+                .scaleEffect(1 - 0.10 * gone)
+                .brightness(-(dark ? 0.7 : 0.35) * gone)
+        }
+    }
+}
+
+/// Reels-style page counter: a thin vertical line of segments on the right edge. Pages already
+/// seen and the current one are amber, the one swiping in fills as you drag, the rest are faint.
+struct WrappedProgress: View {
+    @ObservedObject var tracker: WrappedScrollTracker
+    let count: Int
+    @Environment(\.wrappedPalette) private var palette
+
+    var body: some View {
+        Canvas { ctx, size in
+            let gap: CGFloat = 5
+            let h = (size.height - gap * CGFloat(count - 1)) / CGFloat(count)
+            let c = tracker.position
+            for i in 0..<count {
+                let y = CGFloat(i) * (h + gap)
+                let cell = Path(roundedRect: CGRect(x: 0, y: y, width: size.width, height: h), cornerRadius: size.width / 2)
+                ctx.fill(cell, with: .color(palette.faint))
+                let fill = min(max(c + 1 - CGFloat(i), 0), 1)
+                if fill > 0 {
+                    let done = Path(roundedRect: CGRect(x: 0, y: y, width: size.width, height: h * fill),
+                                    cornerRadius: size.width / 2)
+                    ctx.fill(done, with: .color(CGFloat(i) <= c.rounded(.down) ? palette.accent : palette.soft))
+                }
+            }
+        }
+        .frame(width: 3, height: CGFloat(count * 22))
+        .padding(.trailing, 7)
     }
 }
