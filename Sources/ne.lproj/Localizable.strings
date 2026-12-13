@@ -446,3 +446,9 @@
 /* Wrapped: mute button */
 "Mute" = "म्युट गर्नुहोस्";
 "Unmute" = "अनम्युट गर्नुहोस्";
+
+/* Wrapped: the Home card */
+"%@ minutes" = "%@ मिनेट";
+"%@ on top" = "%@ शीर्षमा";
+"Hide Wrapped for this year" = "यो वर्षका लागि Wrapped लुकाउनुहोस्";
+"Found in Settings > Content" = "सेटिङ > सामग्रीमा भेटिन्छ";

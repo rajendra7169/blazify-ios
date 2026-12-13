@@ -446,3 +446,9 @@
 "You made those extractors work overtime for **%lld minutes**." = "आपने **%lld मिनट** तक हमारे सर्वर से ओवरटाइम करवाया।";
 "Looks like we lost count!" = "लगता है हम गिनती भूल गए!";
 "But you definitely listened to **%lld minutes** of music." = "पर आपने **%lld मिनट** संगीत ज़रूर सुना।";
+
+/* Wrapped: the Home card */
+"%@ minutes" = "%@ मिनट";
+"%@ on top" = "%@ सबसे ऊपर";
+"Hide Wrapped for this year" = "इस साल के लिए Wrapped छिपाएँ";
+"Found in Settings > Content" = "सेटिंग > कॉन्टेंट में मिलेगा";

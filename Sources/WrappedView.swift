@@ -215,27 +215,63 @@ struct WrappedView: View {
 }
 
 /// Wrapped's place on Home: the card in season, and Wrapped itself over everything when opened.
+/// Closing Wrapped leaves the card on Home for the rest of the season, so it can be opened again;
+/// the card's own ✕ hides it for the year, and Settings › Content brings it back.
 struct WrappedHomeSlot: View {
     @ObservedObject var player: Player
     @Environment(\.palette) private var palette
     @ObservedObject private var store = WrappedStore.shared
     @State private var open = false
+    @State private var hiddenNote = false
 
     var body: some View {
         VStack(spacing: 0) {
             if store.showsCard {
-                WrappedHomeCard(ready: store.isDataReady) { open = true }
+                WrappedHomeCard(
+                    ready: store.isDataReady,
+                    covers: Self.covers(store.stats),
+                    minutes: store.stats.totalMinutes,
+                    topArtist: store.stats.topArtists.first?.name,
+                    song: WrappedSongColors.of(player.hasTrack ? player.artColor : palette.accent, dark: palette.dark),
+                    onOpen: { open = true },
+                    onHide: hide)
                     .transition(.opacity)
                     .task { await store.prepare() }
+            } else if hiddenNote {
+                Text("Found in Settings > Content")
+                    .font(.blaze(13, .semibold))
+                    .foregroundStyle(palette.onSurface)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 11)
+                    .background(palette.surfaceHigh)
+                    .clipShape(Capsule())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.3), value: store.showsCard)
+        .animation(.easeInOut(duration: 0.3), value: hiddenNote)
         .fullScreenCover(isPresented: $open) {
-            WrappedView(player: player) {
-                store.markSeen()
-                open = false
-            }
-            .environment(\.palette, palette)
+            WrappedView(player: player) { open = false }
+                .environment(\.palette, palette)
+        }
+    }
+
+    /// The covers on the card's wall: the year's most played songs, fifteen at most.
+    static func covers(_ stats: WrappedStats) -> [URL] {
+        var seen = Set<String>()
+        return stats.topSongs.compactMap { $0.track.artURL(size: 200) }
+            .filter { seen.insert($0.absoluteString).inserted }
+            .prefix(15).map { $0 }
+    }
+
+    private func hide() {
+        store.markSeen()
+        hiddenNote = true
+        Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            hiddenNote = false
         }
     }
 }

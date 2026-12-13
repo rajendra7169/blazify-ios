@@ -446,3 +446,9 @@
 /* Wrapped: mute button */
 "Mute" = "Mute";
 "Unmute" = "Unmute";
+
+/* Wrapped: the Home card */
+"%@ minutes" = "%@ minutes";
+"%@ on top" = "%@ on top";
+"Hide Wrapped for this year" = "Hide Wrapped for this year";
+"Found in Settings > Content" = "Found in Settings > Content";
