@@ -55,7 +55,7 @@ enum LyricTool: String, CaseIterable, Identifiable {
         case .photos: return String(localized: "Photos")
         case .shape: return String(localized: "Shape")
         case .length: return String(localized: "Length")
-        case .fix: return String(localized: "Fix lyrics")
+        case .fix: return String(localized: "Lyrics")
         case .sound: return String(localized: "Sound")
         }
     }
@@ -95,13 +95,15 @@ struct LyricToolBar: View {
     var body: some View {
         let tools = LyricTool.of(session.look)
         GeometryReader { geo in
-            let fits = Self.itemW * CGFloat(tools.count) <= geo.size.width
-            // Too many to fit: half of one peeks out at the edge, so the bar plainly scrolls.
+            // Seven or fewer always share the width, so the bar never hides one; more than that
+            // scroll, with half of one peeking out at the edge.
+            let fits = tools.count <= 7 || Self.itemW * CGFloat(tools.count) <= geo.size.width
             let w = fits ? geo.size.width / CGFloat(tools.count)
                 : geo.size.width / (floor(geo.size.width / Self.itemW) - 0.5)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
-                    ForEach(tools) { t in item(t, width: w) }
+                    // Narrow slots (small phones, big text) get smaller names.
+                    ForEach(tools) { t in item(t, width: w, labelSize: w < 56 ? 10 : 11) }
                 }
             }
             .scrollDisabled(fits)
@@ -111,7 +113,7 @@ struct LyricToolBar: View {
         .background(palette.surfaceHigh)
     }
 
-    private func item(_ t: LyricTool, width: CGFloat) -> some View {
+    private func item(_ t: LyricTool, width: CGFloat, labelSize: CGFloat) -> some View {
         let on = t == session.tool
         return Button { session.tool = on ? nil : t } label: {
             VStack(spacing: 3) {
@@ -121,7 +123,7 @@ struct LyricToolBar: View {
                     .frame(width: 48, height: 30)
                     .background(on ? palette.accent : Color.clear, in: Capsule())
                 Text(t.label)
-                    .font(.system(size: 11, weight: on ? .bold : .medium))
+                    .font(.system(size: labelSize, weight: on ? .bold : .medium))
                     .foregroundStyle(on ? palette.accent : palette.onSurfaceVariant)
                     .lineLimit(1)
             }
