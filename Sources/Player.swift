@@ -1395,7 +1395,7 @@ final class Player: ObservableObject {
         }
 
         Task {
-            let stream = await YouTube.streamURL(for: videoId)
+            let stream = await YouTube.streamURL(for: videoId, giveUpAfter: YouTube.streamLookupTimeout)
             await MainActor.run {
                 guard self.current?.videoId == videoId else { return }
                 guard let stream else {
