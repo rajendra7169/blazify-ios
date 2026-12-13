@@ -33,17 +33,41 @@ enum LyricVideoMaker {
 
     /// The clip, the cover and its colour, ready for every look. Nil when the lyrics have no
     /// times or nothing usable was picked.
-    static func load(_ r: LyricVideoRequest) async -> LyricVideoData? {
-        guard let clip = LyricClip.of(r.lines, selected: r.selected, duration: r.duration) else { return nil }
-        let cover = await image(r.artURL) ?? placeholder()
-        let color = averageColor(cover)
-        let backdrop = blurred(cover)
+    /// The video's data for these edits; the cover and its colour are fetched once.
+    static func load(_ r: LyricVideoRequest, edits: ClipEdits = ClipEdits()) async -> LyricVideoData? {
+        guard let clip = LyricClip.of(r.lines, selected: r.selected, duration: r.duration,
+                                      length: edits.length.seconds) else { return nil }
+        let kept = lock.withLock { art }
+        let a: Art
+        if let kept, kept.id == r.videoId {
+            a = kept
+        } else {
+            let cover = await image(r.artURL) ?? placeholder()
+            a = Art(id: r.videoId, cover: cover, backdrop: blurred(cover), color: averageColor(cover))
+            lock.withLock { art = a }
+        }
         return LyricVideoData(
-            videoId: r.videoId, title: r.title, artist: r.artist, cover: cover, backdrop: backdrop,
-            color: color, lines: clip.videoLines(r.lines), seconds: clip.seconds,
-            songStart: clip.start, songEnd: clip.end, songDuration: r.duration,
+            videoId: r.videoId, title: r.title, artist: r.artist, cover: a.cover, backdrop: a.backdrop,
+            color: a.color, lines: clip.videoLines(r.lines, shift: edits.shift, texts: edits.texts),
+            seconds: clip.seconds, songStart: clip.start, songEnd: clip.end, songDuration: r.duration,
             logo: UIImage(named: "blaze_logo") ?? UIImage(),
-            logoWhite: UIImage(named: "blaze_logo_white") ?? UIImage())
+            logoWhite: UIImage(named: "blaze_logo_white") ?? UIImage(),
+            entryIndex: clip.lines)
+    }
+
+    private struct Art {
+        let id: String
+        let cover: UIImage
+        let backdrop: UIImage
+        let color: UIColor
+    }
+
+    private static var art: Art?
+
+    /// Colours that suit the photos, or the cover when there are none.
+    static func colours(_ data: LyricVideoData, _ photos: PhotoSet) async -> [UInt32] {
+        let pictures = photos.isEmpty ? [data.cover] : photos.images
+        return await Task.detached(priority: .utility) { LyricColours.swatches(pictures) }.value
     }
 
     private static func image(_ url: URL?) async -> UIImage? {
@@ -152,6 +176,7 @@ enum LyricVideoMaker {
         let picture = dir.appendingPathComponent(out.lastPathComponent + ".picture.mp4")
         try? FileManager.default.removeItem(at: picture)
         try await encode(scene: LyricScenes.make(spec, data, beats: found), seconds: data.seconds, to: picture,
+                         frameH: spec.frameH,
                          progress: { progress(.drawing, $0) }, preview: preview)
         try Task.checkCancellation()
         let part = dir.appendingPathComponent(out.lastPathComponent + ".part.mp4")
@@ -226,7 +251,7 @@ enum LyricVideoMaker {
 
     /// Everything that changes the picture or sound, hashed: the same key means the same video.
     private static func key(_ data: LyricVideoData, spec: LyricSpec) -> String {
-        var text = "5|\(spec.id)|\(outHeight)|\(data.videoId)|\(data.songStart)-\(data.songEnd)|\(data.title)|\(data.artist)|"
+        var text = "6|\(spec.id)|\(outHeight)|\(data.videoId)|\(data.songStart)-\(data.songEnd)|\(data.title)|\(data.artist)|"
         for line in data.lines { text += "\(line.text)@\(line.start);" }
         return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
@@ -348,9 +373,11 @@ enum LyricVideoMaker {
     // MARK: Picture
 
     /// Draws every frame of the scene and writes them as H.264 at 30 fps.
-    static func encode(scene: LyricScene, seconds: Double, to out: URL,
+    static func encode(scene: LyricScene, seconds: Double, to out: URL, frameH: CGFloat = LV.H,
                        progress: @escaping (Double) -> Void,
                        preview: @escaping (UIImage) -> Void) async throws {
+        // A feed or square frame keeps the width; the height follows, even for the encoder.
+        let outHeight = Int((CGFloat(outWidth) * frameH / LV.W / 2).rounded()) * 2
         let writer = try AVAssetWriter(outputURL: out, fileType: .mp4)
         let settings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
@@ -376,7 +403,7 @@ enum LyricVideoMaker {
         writer.startSession(atSourceTime: .zero)
 
         let frames = max(Int((seconds * Double(LV.fps)).rounded()), 1)
-        let k = CGFloat(outHeight) / LV.H
+        let k = CGFloat(outWidth) / LV.W
         let space = CGColorSpaceCreateDeviceRGB()
         do {
             for i in 0..<frames {
@@ -399,7 +426,7 @@ enum LyricVideoMaker {
                     c.translateBy(x: 0, y: CGFloat(outHeight))
                     c.scaleBy(x: k, y: -k)
                     c.setFillColor(UIColor.black.cgColor)
-                    c.fill(CGRect(x: 0, y: 0, width: LV.W, height: LV.H))
+                    c.fill(CGRect(x: 0, y: 0, width: LV.W, height: frameH))
                     UIGraphicsPushContext(c)
                     scene.draw(c, t)
                     UIGraphicsPopContext()

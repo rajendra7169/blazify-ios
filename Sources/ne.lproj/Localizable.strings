@@ -555,3 +555,51 @@
 
 /* Lyrics as a video: photos on the beat */
 "Add up to %lld. They change on the song's beat." = "%lld सम्म थप्नुहोस्। यी गीतको बिटमा बदलिन्छन्।";
+
+/* Lyrics as a video: editor tools */
+"Animation" = "एनिमेसन";
+"Font" = "फन्ट";
+"Colour" = "रङ";
+"Effect" = "इफेक्ट";
+"Photos" = "फोटो";
+"Shape" = "आकार";
+"Length" = "लम्बाइ";
+"Timing" = "टाइमिङ";
+"Words" = "शब्द";
+"Speed" = "गति";
+"Slow" = "ढिलो";
+"Normal" = "सामान्य";
+"Fast" = "छिटो";
+"Auto uses the animation's own font." = "अटोले एनिमेसनकै आफ्नो फन्ट प्रयोग गर्छ।";
+"Highlight" = "हाइलाइट";
+"From the song" = "गीतबाट";
+"Outline" = "आउटलाइन";
+"Box" = "बक्स";
+"Shadow" = "छाया";
+"Makes the words easy to read on busy photos." = "भरिएका फोटोमा पनि शब्द सजिलै पढ्न सकिन्छ।";
+"Filter" = "फिल्टर";
+"Original" = "मूल";
+"Warm" = "न्यानो";
+"Cool" = "चिसो";
+"Black & white" = "कालो र सेतो";
+"Faded" = "फिका";
+"Vivid" = "चम्किलो";
+"Dark edges" = "गाढा किनारा";
+"Film grain" = "फिल्म ग्रेन";
+"Hold a photo and drag it to change the order." = "क्रम बदल्न फोटो थिचिराख्नुहोस् र तान्नुहोस्।";
+"Tall" = "अग्लो";
+"Feed" = "फिड";
+"Square" = "वर्गाकार";
+"Status, Reels, TikTok, Shorts" = "स्टाटस, Reels, TikTok, Shorts";
+"Instagram and Facebook posts" = "Instagram र Facebook पोस्ट";
+"Any feed" = "जुनसुकै फिड";
+"Lines you picked" = "तपाईंले छानेका लाइन";
+"%lld s" = "%lld से";
+"Longer videos take a little longer to make." = "लामो भिडियो बन्न अलि बढी समय लाग्छ।";
+"Words coming too early or too late? Move them until they match the song." = "शब्द धेरै चाँडो वा ढिलो आउँदैछन्? गीतसँग मिल्दासम्म सार्नुहोस्।";
+"Earlier" = "चाँडो";
+"Later" = "ढिलो";
+"%@ s" = "%@ से";
+"Tap a line to fix a word." = "शब्द सच्याउन लाइनमा ट्याप गर्नुहोस्।";
+"Fix this line" = "यो लाइन सच्याउनुहोस्";
+"Undo" = "अघिल्लो अवस्था";

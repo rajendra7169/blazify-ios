@@ -555,3 +555,51 @@
 
 /* Lyrics as a video: photos on the beat */
 "Add up to %lld. They change on the song's beat." = "Add up to %lld. They change on the song's beat.";
+
+/* Lyrics as a video: editor tools */
+"Animation" = "Animation";
+"Font" = "Font";
+"Colour" = "Colour";
+"Effect" = "Effect";
+"Photos" = "Photos";
+"Shape" = "Shape";
+"Length" = "Length";
+"Timing" = "Timing";
+"Words" = "Words";
+"Speed" = "Speed";
+"Slow" = "Slow";
+"Normal" = "Normal";
+"Fast" = "Fast";
+"Auto uses the animation's own font." = "Auto uses the animation's own font.";
+"Highlight" = "Highlight";
+"From the song" = "From the song";
+"Outline" = "Outline";
+"Box" = "Box";
+"Shadow" = "Shadow";
+"Makes the words easy to read on busy photos." = "Makes the words easy to read on busy photos.";
+"Filter" = "Filter";
+"Original" = "Original";
+"Warm" = "Warm";
+"Cool" = "Cool";
+"Black & white" = "Black & white";
+"Faded" = "Faded";
+"Vivid" = "Vivid";
+"Dark edges" = "Dark edges";
+"Film grain" = "Film grain";
+"Hold a photo and drag it to change the order." = "Hold a photo and drag it to change the order.";
+"Tall" = "Tall";
+"Feed" = "Feed";
+"Square" = "Square";
+"Status, Reels, TikTok, Shorts" = "Status, Reels, TikTok, Shorts";
+"Instagram and Facebook posts" = "Instagram and Facebook posts";
+"Any feed" = "Any feed";
+"Lines you picked" = "Lines you picked";
+"%lld s" = "%lld s";
+"Longer videos take a little longer to make." = "Longer videos take a little longer to make.";
+"Words coming too early or too late? Move them until they match the song." = "Words coming too early or too late? Move them until they match the song.";
+"Earlier" = "Earlier";
+"Later" = "Later";
+"%@ s" = "%@ s";
+"Tap a line to fix a word." = "Tap a line to fix a word.";
+"Fix this line" = "Fix this line";
+"Undo" = "Undo";

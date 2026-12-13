@@ -555,3 +555,51 @@
 
 /* Lyrics as a video: photos on the beat */
 "Add up to %lld. They change on the song's beat." = "%lld तक जोड़ें। ये गाने की बीट पर बदलती हैं।";
+
+/* Lyrics as a video: editor tools */
+"Animation" = "एनिमेसन";
+"Font" = "फ़ॉन्ट";
+"Colour" = "रंग";
+"Effect" = "इफ़ेक्ट";
+"Photos" = "फ़ोटो";
+"Shape" = "आकार";
+"Length" = "लंबाई";
+"Timing" = "टाइमिंग";
+"Words" = "शब्द";
+"Speed" = "गति";
+"Slow" = "धीमा";
+"Normal" = "सामान्य";
+"Fast" = "तेज़";
+"Auto uses the animation's own font." = "ऑटो एनिमेसन का अपना फ़ॉन्ट इस्तेमाल करता है।";
+"Highlight" = "हाइलाइट";
+"From the song" = "गाने से";
+"Outline" = "आउटलाइन";
+"Box" = "बॉक्स";
+"Shadow" = "परछाईं";
+"Makes the words easy to read on busy photos." = "भरी-भरी फ़ोटो पर भी शब्द आसानी से पढ़े जा सकें।";
+"Filter" = "फ़िल्टर";
+"Original" = "मूल";
+"Warm" = "गर्म";
+"Cool" = "ठंडा";
+"Black & white" = "ब्लैक एंड व्हाइट";
+"Faded" = "फीका";
+"Vivid" = "चटकीला";
+"Dark edges" = "गहरे किनारे";
+"Film grain" = "फ़िल्म ग्रेन";
+"Hold a photo and drag it to change the order." = "क्रम बदलने के लिए फ़ोटो दबाकर रखें और खींचें।";
+"Tall" = "लंबा";
+"Feed" = "फ़ीड";
+"Square" = "वर्गाकार";
+"Status, Reels, TikTok, Shorts" = "स्टेटस, Reels, TikTok, Shorts";
+"Instagram and Facebook posts" = "Instagram और Facebook पोस्ट";
+"Any feed" = "कोई भी फ़ीड";
+"Lines you picked" = "आपकी चुनी पंक्तियाँ";
+"%lld s" = "%lld से";
+"Longer videos take a little longer to make." = "लंबे वीडियो बनने में थोड़ा ज़्यादा समय लगता है।";
+"Words coming too early or too late? Move them until they match the song." = "शब्द बहुत पहले या बहुत देर से आ रहे हैं? गाने से मेल खाने तक उन्हें खिसकाएँ।";
+"Earlier" = "पहले";
+"Later" = "बाद में";
+"%@ s" = "%@ से";
+"Tap a line to fix a word." = "कोई शब्द ठीक करने के लिए पंक्ति पर टैप करें।";
+"Fix this line" = "यह पंक्ति ठीक करें";
+"Undo" = "पहले जैसा करें";

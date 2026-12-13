@@ -75,28 +75,32 @@ struct TextPlace: Equatable {
     }
 }
 
-/// One video to make: a look, and for Your style its text animation, photos and text place.
+/// One video to make: a look, and for Your style how its words and photos look.
 struct LyricSpec: Equatable {
     let look: LyricVideoLook
-    var style: LyricTextStyle = .karaoke
+    var text = TextLook()
     var photos: PhotoSet = .none
-    var place = TextPlace()
+
+    var custom: Bool { look == .custom }
 
     var id: String {
-        look == .custom ? "custom-\(style.rawValue)-\(photos.key)-\(place.key)" : look.rawValue
+        guard custom else { return look.rawValue }
+        var h: UInt64 = 1469598103934665603
+        for b in (text.encode() + "|" + photos.key).utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
+        return "custom-\(text.style.rawValue)-" + String(h, radix: 16)
     }
+
+    /// The frame's height on the 1080-wide drawing.
+    var frameH: CGFloat { custom ? text.shape.h : LV.H }
 
     static func == (a: LyricSpec, b: LyricSpec) -> Bool { a.id == b.id }
 }
 
-/// Where the middle of the lyric sits unless moved, and how wide its lines may run.
-private let textY: CGFloat = 1120
+/// How wide the lyric's lines may run.
 private let textW: CGFloat = 920
 
-/// How close moved words may come to the sides, and to Blazify's mark and the song's name.
+/// How close moved words may come to the sides.
 private let sideGap: CGFloat = 70
-private let topGap: CGFloat = 210
-private let bottomGap: CGFloat = 340
 
 /// How long one photo takes to fade into the next, the beat landing near its end.
 private let fadeS = 0.32
@@ -129,14 +133,24 @@ func lyricPhotoSchedule(_ lines: [VideoLine], seconds: Double, count: Int,
     return (cuts, (0..<(cuts.count - 1)).map { $0 % count })
 }
 
+
+/// Your style's scene: the photos (or the cover), and the words in the animation, font,
+/// colours and effect picked, where and as big as placed, in a tall, feed or square frame.
 final class StyleLyricScene: LyricScene {
     private let d: LyricVideoData
     private let photos: [UIImage]
+    private let look: TextLook
     private let style: LyricTextStyle
+    private let pace: Double
     private let accent: UIColor
+    private let ink: UIColor
+    /// The colour that goes around the words: dark around light words, light around dark.
+    private let around: UIColor
+    private let aroundIsWhite: Bool
     private let cuts: [Double]
     private let pick: [Int]
     private let coverArt: UIImage?
+    private let backdrop: UIImage
     private let footArt: UIImage
     private let title: TextBox
     private let artist: TextBox
@@ -144,6 +158,20 @@ final class StyleLyricScene: LyricScene {
     private let font: UIFont
     private let lines: [Line]
     private let beats: [LyricBeat]
+    private let grain: Grain?
+
+    // The frame: its height, and the room kept for Blazify's mark above and the song's name below.
+    let frameH: CGFloat
+    private let tall: Bool
+    private let markY: CGFloat
+    private let topRoom: CGFloat
+    private let footY: CGFloat
+    private let bottomRoom: CGFloat
+    private let bandH: CGFloat
+    private let headH: CGFloat
+    private let coverSize: CGFloat
+    private let coverY: CGFloat
+
     /// Where the words sit; the live preview moves them without making the scene again.
     var place: TextPlace
 
@@ -162,32 +190,47 @@ final class StyleLyricScene: LyricScene {
             self.line = line
             self.words = words
             box = TextBox(words, font: font, width: textW, align: .center, spacing: 1.06, maxLines: 4)
-            var rows: [CGFloat: (CGFloat, CGFloat)] = [:]
-            for p in box.pieces {
-                let r = rows[p.rect.minY] ?? (p.rect.minX, p.rect.maxX)
-                rows[p.rect.minY] = (min(r.0, p.rect.minX), max(r.1, p.rect.maxX))
-            }
-            inkWidth = rows.values.map { $0.1 - $0.0 }.max() ?? 0
+            inkWidth = box.rows.map(\.width).max() ?? 0
         }
     }
 
-    init(_ d: LyricVideoData, photos: [UIImage], style: LyricTextStyle,
-         beats: [LyricBeat] = [], place: TextPlace = TextPlace()) {
+    init(_ d: LyricVideoData, photos: [UIImage], look: TextLook, beats: [LyricBeat] = []) {
         self.d = d
-        self.photos = photos
-        self.style = style
+        self.look = look
+        style = look.style
+        pace = look.pace.k
         self.beats = beats
-        self.place = place
-        accent = StyleLyricScene.bright(d.color)
+        place = look.place
+        self.photos = photos.map { look.filter.apply($0) }
+        backdrop = look.filter.apply(d.backdrop)
+        ink = UIColor(rgb: look.color)
+        accent = look.highlight == lyricAutoColor ? StyleLyricScene.bright(d.color) : UIColor(rgb: look.highlight)
+        aroundIsWhite = !LyricColours.isLight(look.color)
+        around = aroundIsWhite ? .white : .black
+        grain = look.grain ? Grain(9) : nil
+
+        frameH = look.shape.h
+        tall = look.shape == .tall
+        markY = tall ? 140 : 64
+        topRoom = markY + 70
+        footY = frameH - (tall ? 300 : 176)
+        bottomRoom = frameH - footY + 40
+        bandH = min(560, frameH * 0.3)
+        headH = tall ? 340 : 220
+        coverSize = tall ? 460 : (look.shape == .portrait ? 360 : 280)
+        coverY = tall ? 300 : (look.shape == .portrait ? 170 : 120)
+
         let plan = lyricPhotoSchedule(d.lines, seconds: d.seconds, count: photos.count, beats: beats)
         cuts = plan.cuts
         pick = plan.pick
-        coverArt = photos.isEmpty ? LV.rounded(d.cover, 460, 460, 28) : nil
+        coverArt = photos.isEmpty ? LV.rounded(d.cover, coverSize, coverSize, 28) : nil
         footArt = LV.rounded(d.cover, 116, 116, 14)
         title = TextBox(text: d.title, font: VideoFonts.sans(40, .heavy), width: 700, maxLines: 1)
         artist = TextBox(text: d.artist, font: VideoFonts.sans(32, .medium), width: 700, maxLines: 1)
         mark = LyricMark(d.logoWhite, color: UIColor(white: 1, alpha: 0.92))
-        let f = StyleLyricScene.font(for: style, size: min(max(place.scale, TextPlace.minScale), TextPlace.maxScale))
+        let size = min(max(look.place.scale, TextPlace.minScale), TextPlace.maxScale)
+        let own = StyleLyricScene.font(for: style, size: size)
+        let f = look.font.font(own.pointSize) ?? own
         font = f
         let upper = style == .pop || style == .oneWord
         lines = d.lines.map { l in
@@ -196,11 +239,11 @@ final class StyleLyricScene: LyricScene {
             return Line(l, words: words, font: f)
         }
         if style == .blur {
-            for l in lines { l.soft = bake(l, passes: [(.white, 20)]) }
+            for l in lines { l.soft = bake(l, passes: [(ink, 20)]) }
         } else if style == .neon {
             for l in lines {
                 l.glow = bake(l, passes: [(accent.withAlphaComponent(0.6), 30), (accent.withAlphaComponent(0.95), 9),
-                                          (LV.mix(.white, accent, 0.22), 0)])
+                                          (LV.mix(ink, accent, 0.22), 0)])
             }
         }
     }
@@ -218,6 +261,14 @@ final class StyleLyricScene: LyricScene {
         }
     }
 
+    /// The cover's colour made light and lively, so it reads on any photo.
+    static func bright(_ color: UIColor) -> UIColor {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        if s < 0.15 { return UIColor(red: 1, green: 0.769, blue: 0.42, alpha: 1) }
+        return UIColor(hue: h, saturation: min(max(s, 0.5), 0.8), brightness: 1, alpha: 1)
+    }
+
     /// Where the words' middle goes, as placed, kept clear of the sides.
     private func centreX(_ w: CGFloat) -> CGFloat {
         if w >= LV.W - sideGap * 2 { return LV.W / 2 }
@@ -226,8 +277,8 @@ final class StyleLyricScene: LyricScene {
 
     /// The same up and down, clear of Blazify's mark and the song's name.
     private func centreY(_ h: CGFloat) -> CGFloat {
-        if h >= LV.H - topGap - bottomGap { return (topGap + LV.H - bottomGap) / 2 }
-        return min(max(CGFloat(place.y) * LV.H, topGap + h / 2), LV.H - bottomGap - h / 2)
+        if h >= frameH - topRoom - bottomRoom { return (topRoom + frameH - bottomRoom) / 2 }
+        return min(max(CGFloat(place.y) * frameH, topRoom + h / 2), frameH - bottomRoom - h / 2)
     }
 
     /// When photo `k` starts fading in: the beat lands three quarters of the way through.
@@ -239,14 +290,6 @@ final class StyleLyricScene: LyricScene {
         let age = t - beat.t
         let env = age < 0.06 ? (1 - cos(.pi * age / 0.06)) / 2 : exp(-(age - 0.06) / 0.24)
         return 0.02 * beat.strength * env
-    }
-
-    /// The cover's colour made light and lively, so it reads on any photo.
-    static func bright(_ color: UIColor) -> UIColor {
-        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        color.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-        if s < 0.15 { return UIColor(red: 1, green: 0.769, blue: 0.42, alpha: 1) }
-        return UIColor(hue: h, saturation: min(max(s, 0.5), 0.8), brightness: 1, alpha: 1)
     }
 
     private static let ci = CIContext(options: nil)
@@ -271,35 +314,97 @@ final class StyleLyricScene: LyricScene {
         return renderer.image { _ in for layer in layers { layer.draw(at: .zero) } }
     }
 
+    // MARK: Effects
+
+    /// How much the drawing is scaled, so shadows (drawn in pixels) keep their size.
+    private var pixelScale: CGFloat = 1
+
+    private func shadow(_ size: CGFloat, alpha: Double) -> NSShadow? {
+        let s = NSShadow()
+        switch look.effect {
+        case .shadow:
+            s.shadowColor = around.withAlphaComponent(CGFloat(0.75 * LV.clamp01(alpha)))
+            s.shadowOffset = CGSize(width: size * 0.04 * pixelScale, height: size * 0.06 * pixelScale)
+            s.shadowBlurRadius = size * 0.07 * pixelScale
+        case .glow:
+            s.shadowColor = accent.withAlphaComponent(CGFloat(0.95 * LV.clamp01(alpha)))
+            s.shadowOffset = .zero
+            s.shadowBlurRadius = size * 0.17 * pixelScale
+        default:
+            return nil
+        }
+        return s
+    }
+
+    private var stroke: (UIColor, CGFloat)? { look.effect == .outline ? (around, 0.2) : nil }
+
+    /// A rounded box behind each row of the lyric, the way short videos caption.
+    private func boxes(_ c: CGContext, _ l: Line, _ o: CGPoint, _ a: Double) {
+        let px = font.pointSize * 0.3
+        let r = font.pointSize * 0.24
+        c.setFillColor(around.withAlphaComponent(CGFloat(LV.clamp01(a) * (aroundIsWhite ? 0.94 : 0.72))).cgColor)
+        for row in l.box.rows where row.width >= 1 {
+            let rect = CGRect(x: o.x + row.minX - px, y: o.y + row.minY, width: row.width + px * 2,
+                              height: row.height + font.pointSize * 0.06)
+            c.addPath(UIBezierPath(roundedRect: rect, cornerRadius: r).cgPath)
+            c.fillPath()
+        }
+    }
+
+    /// The whole line in the words' colour with its effect.
+    private func inked(_ l: Line, _ o: CGPoint, _ a: Double, color: UIColor? = nil) {
+        l.box.draw(at: o, color: color ?? ink, alpha: CGFloat(a), shadow: shadow(font.pointSize, alpha: a), stroke: stroke)
+    }
+
+    /// One word with its effect.
+    private func drawPiece(_ l: Line, _ p: TextBox.Piece, _ o: CGPoint, color: UIColor? = nil, alpha: Double) {
+        let one = TextBox([p.text], font: l.box.font, width: 4000, spacing: 1.06, maxLines: 1)
+        one.draw(at: CGPoint(x: o.x + p.rect.minX, y: o.y + p.rect.minY), color: color ?? ink, alpha: CGFloat(alpha),
+                 shadow: shadow(font.pointSize, alpha: alpha), stroke: color == nil ? stroke : nil)
+    }
+
+    // MARK: Drawing
+
     func draw(_ c: CGContext, _ t: Double) {
+        pixelScale = hypot(c.ctm.a, c.ctm.b)
         if photos.isEmpty { drawCover(c, t) } else { drawPhotos(c, t) }
-        LV.fill(c, CGRect(x: 0, y: 0, width: LV.W, height: LV.H), UIColor(white: 0, alpha: 0.19))
+        if let grain { grain.draw(t, 0.09) }
         let space = CGColorSpaceCreateDeviceRGB()
+        if look.vignette {
+            let v = CGGradient(colorsSpace: space, colors: [UIColor.clear.cgColor, UIColor.clear.cgColor,
+                                                            UIColor(white: 0, alpha: 0.69).cgColor] as CFArray,
+                               locations: [0, 0.5, 1])!
+            let centre = CGPoint(x: LV.W / 2, y: frameH / 2)
+            c.drawRadialGradient(v, startCenter: centre, startRadius: 0, endCenter: centre,
+                                 endRadius: hypot(LV.W / 2, frameH / 2) * 1.05, options: [.drawsAfterEndLocation])
+        }
+        LV.fill(c, CGRect(x: 0, y: 0, width: LV.W, height: frameH), UIColor(white: 0, alpha: 0.19))
         // The shade behind the words follows them.
-        let by = min(max(CGFloat(place.y) * LV.H, topGap), LV.H - bottomGap)
+        let by = min(max(CGFloat(place.y) * frameH, topRoom), frameH - bottomRoom)
         let band = CGGradient(colorsSpace: space, colors: [UIColor.clear.cgColor, UIColor(white: 0, alpha: 0.5).cgColor,
                                                            UIColor.clear.cgColor] as CFArray, locations: [0, 0.5, 1])!
-        c.drawLinearGradient(band, start: CGPoint(x: 0, y: by - 560), end: CGPoint(x: 0, y: by + 560), options: [])
+        c.drawLinearGradient(band, start: CGPoint(x: 0, y: by - bandH), end: CGPoint(x: 0, y: by + bandH), options: [])
         let head = CGGradient(colorsSpace: space, colors: [UIColor(white: 0, alpha: 0.5).cgColor, UIColor.clear.cgColor] as CFArray,
                               locations: [0, 1])!
-        c.drawLinearGradient(head, start: .zero, end: CGPoint(x: 0, y: 340), options: [])
+        c.drawLinearGradient(head, start: .zero, end: CGPoint(x: 0, y: headH), options: [])
         let foot = CGGradient(colorsSpace: space, colors: [UIColor.clear.cgColor, UIColor(white: 0, alpha: 0.75).cgColor] as CFArray,
                               locations: [0, 1])!
-        c.drawLinearGradient(foot, start: CGPoint(x: 0, y: LV.H - 560), end: CGPoint(x: 0, y: LV.H), options: [])
+        c.drawLinearGradient(foot, start: CGPoint(x: 0, y: footY - 260), end: CGPoint(x: 0, y: frameH), options: [])
 
         for (j, l) in lines.enumerated() {
             let tin = lyricInAt(d.lines, j)
             let tout = lyricOutAt(d.lines, j, d.seconds)
-            let a = LV.an(t, tin, 0.3) * (1 - LV.an(t, tout, lyricOutS, LV.Ease.accel))
+            let a = LV.an(t, tin, 0.3 * pace) * (1 - LV.an(t, tout, lyricOutS, LV.Ease.accel))
             if a <= 0.004 { continue }
             if style == .oneWord {
                 oneWord(c, l, t, a)
                 continue
             }
-            let dy = (1 - LV.an(t, tin, 0.3)) * 30 - LV.an(t, tout, lyricOutS, LV.Ease.accel) * 30
+            let dy = (1 - LV.an(t, tin, 0.3 * pace)) * 30 - LV.an(t, tout, lyricOutS, LV.Ease.accel) * 30
             let cx = centreX(l.inkWidth)
             let cy = centreY(l.box.height)
             let origin = CGPoint(x: cx - textW / 2, y: cy - l.box.height / 2 + CGFloat(dy))
+            if look.effect == .box { boxes(c, l, origin, a) }
             switch style {
             case .karaoke: karaoke(c, l, origin, t, a)
             case .pop: pop(c, l, origin, t, a)
@@ -313,12 +418,12 @@ final class StyleLyricScene: LyricScene {
 
         // The song's name at the foot, Blazify at the top.
         let fi = LV.an(t, 0.1, 0.5)
-        footArt.draw(in: CGRect(x: 80, y: LV.H - 300, width: 116, height: 116), blendMode: .normal, alpha: CGFloat(fi))
+        footArt.draw(in: CGRect(x: 80, y: footY, width: 116, height: 116), blendMode: .normal, alpha: CGFloat(fi))
         let tx: CGFloat = 80 + 116 + 30
-        let ty = LV.H - 300 + (116 - title.height - 6 - artist.height) / 2
+        let ty = footY + (116 - title.height - 6 - artist.height) / 2
         title.draw(at: CGPoint(x: tx, y: ty), color: .white, alpha: CGFloat(fi))
         artist.draw(at: CGPoint(x: tx, y: ty + title.height + 6), color: UIColor(white: 1, alpha: 0.75), alpha: CGFloat(fi))
-        mark.draw(x: 80, y: 140, alpha: 0.92 * fi)
+        mark.draw(x: 80, y: markY, alpha: 0.92 * fi)
     }
 
     private func drawPhotos(_ c: CGContext, _ t: Double) {
@@ -336,7 +441,8 @@ final class StyleLyricScene: LyricScene {
     }
 
     /// Photo `k` at `t`: a steady push in, pan, pull out or rise (no easing, so it never
-    /// stops and starts), settling in from a little closer as it arrives.
+    /// stops and starts), settling in from a little closer as it arrives. The photos are
+    /// tall; a feed or square frame shows their middle.
     private func drawPhoto(_ k: Int, _ t: Double, _ alpha: Double, _ swell: Double) {
         let from = fadeStart(k)
         let to = k + 1 < cuts.count - 1 ? fadeStart(k + 1) + fadeS : cuts[cuts.count - 1]
@@ -352,8 +458,8 @@ final class StyleLyricScene: LyricScene {
         if k > 0 { z *= 1 + 0.05 * (1 - LV.Ease.decel(LV.seg(t, from, from + fadeS + 0.3))) }
         z *= swell
         let w = LV.W * CGFloat(z), h = LV.H * CGFloat(z)
-        let sx = (w - LV.W) / 2, sy = (h - LV.H) / 2
-        photos[pick[k]].draw(in: CGRect(x: -sx + CGFloat(dx) * sx * 0.8, y: -sy + CGFloat(dy) * sy * 0.8,
+        let sx = (w - LV.W) / 2, sy = (h - frameH) / 2
+        photos[pick[k]].draw(in: CGRect(x: -sx + CGFloat(dx) * sx * 0.8, y: -sy + CGFloat(dy) * (h - LV.H) / 2 * 0.8,
                                         width: w, height: h),
                              blendMode: .normal, alpha: CGFloat(LV.clamp01(alpha)))
     }
@@ -361,10 +467,10 @@ final class StyleLyricScene: LyricScene {
     private func drawCover(_ c: CGContext, _ t: Double) {
         let z = CGFloat((1 + 0.08 * LV.seg(t, 0, d.seconds)) * (1 + pulse(t)))
         let bw = LV.W * z, bh = LV.H * z
-        d.backdrop.draw(in: CGRect(x: (LV.W - bw) / 2, y: (LV.H - bh) / 2, width: bw, height: bh))
+        backdrop.draw(in: CGRect(x: (LV.W - bw) / 2, y: (frameH - bh) / 2, width: bw, height: bh))
         guard let art = coverArt else { return }
         let hi = CGFloat(LV.an(t, 0, 0.6))
-        art.draw(in: CGRect(x: (LV.W - 460) / 2, y: 300 + (1 - hi) * 30, width: 460, height: 460),
+        art.draw(in: CGRect(x: (LV.W - coverSize) / 2, y: coverY + (1 - hi) * 30, width: coverSize, height: coverSize),
                  blendMode: .normal, alpha: hi)
     }
 
@@ -374,14 +480,9 @@ final class StyleLyricScene: LyricScene {
         l.line.words.indices.contains(p.word) ? l.line.words[p.word] : nil
     }
 
-    private func drawPiece(_ l: Line, _ p: TextBox.Piece, _ o: CGPoint, color: UIColor, alpha: Double) {
-        let one = TextBox([p.text], font: l.box.font, width: 4000, spacing: 1.06, maxLines: 1)
-        one.draw(at: CGPoint(x: o.x + p.rect.minX, y: o.y + p.rect.minY), color: color, alpha: CGFloat(alpha))
-    }
-
     /// The line waits dim; a colour sweeps through each word as it is sung.
     private func karaoke(_ c: CGContext, _ l: Line, _ o: CGPoint, _ t: Double, _ a: Double) {
-        l.box.draw(at: o, color: .white, alpha: CGFloat(a * 0.55))
+        inked(l, o, a * 0.55)
         for p in l.box.pieces {
             guard let w = sungWord(l, p) else { continue }
             let f = LV.seg(t, w.start, w.end)
@@ -398,7 +499,7 @@ final class StyleLyricScene: LyricScene {
     private func pop(_ c: CGContext, _ l: Line, _ o: CGPoint, _ t: Double, _ a: Double) {
         for p in l.box.pieces {
             guard let w = sungWord(l, p) else { continue }
-            let f = LV.an(t, w.start - 0.06, 0.26, LV.Ease.expo)
+            let f = LV.an(t, w.start - 0.06, 0.26 * pace, LV.Ease.expo)
             if f <= 0 { continue }
             let s = CGFloat(LV.lerp(0.55, 1, f) + 0.1 * sin(.pi * f))
             let cx = o.x + p.rect.midX, cy = o.y + p.rect.midY
@@ -406,7 +507,7 @@ final class StyleLyricScene: LyricScene {
             c.translateBy(x: cx, y: cy)
             c.scaleBy(x: s, y: s)
             c.translateBy(x: -cx, y: -cy)
-            drawPiece(l, p, o, color: .white, alpha: a * LV.clamp01(f * 1.6))
+            drawPiece(l, p, o, alpha: a * LV.clamp01(f * 1.6))
             c.restoreGState()
         }
     }
@@ -417,15 +518,14 @@ final class StyleLyricScene: LyricScene {
         let attrs: [NSAttributedString.Key: Any] = [.font: l.box.font]
         for p in l.box.pieces {
             guard let w = sungWord(l, p) else { continue }
-            let dur = min(max(w.end - w.start, 0.12), 0.7)
+            let dur = min(max(w.end - w.start, 0.12), 0.7) * pace
             let f = LV.seg(t, w.start - 0.04, w.start - 0.04 + dur)
             if f <= 0 { continue }
             // Characters are whole letters, so Devanagari types a letter with its marks.
             let n = max(p.text.count, 1)
             let shown = min(max(Int(ceil(f * Double(n))), 1), n)
             let text = String(p.text.prefix(shown))
-            let piece = TextBox.Piece(text: text, rect: p.rect, word: p.word)
-            drawPiece(l, piece, o, color: .white, alpha: a)
+            drawPiece(l, TextBox.Piece(text: text, rect: p.rect, word: p.word), o, alpha: a)
             let width = (text as NSString).size(withAttributes: attrs).width
             cursor = CGRect(x: o.x + p.rect.minX + width, y: o.y + p.rect.minY, width: 0, height: p.rect.height)
         }
@@ -438,7 +538,7 @@ final class StyleLyricScene: LyricScene {
     private func blur(_ c: CGContext, _ l: Line, _ o: CGPoint, _ t: Double, _ a: Double) {
         guard let soft = l.soft else { return }
         for p in l.box.pieces {
-            let f = sungWord(l, p).map { LV.an(t, $0.start - 0.08, 0.4) } ?? 1
+            let f = sungWord(l, p).map { LV.an(t, $0.start - 0.08, 0.4 * pace) } ?? 1
             if f < 1 {
                 c.saveGState()
                 c.clip(to: CGRect(x: o.x + p.rect.minX - 14, y: o.y + p.rect.minY - 40,
@@ -453,7 +553,7 @@ final class StyleLyricScene: LyricScene {
                 c.translateBy(x: cx, y: cy)
                 c.scaleBy(x: s, y: s)
                 c.translateBy(x: -cx, y: -cy)
-                drawPiece(l, p, o, color: .white, alpha: a * f)
+                drawPiece(l, p, o, alpha: a * f)
                 c.restoreGState()
             }
         }
@@ -463,26 +563,26 @@ final class StyleLyricScene: LyricScene {
     private func rise(_ c: CGContext, _ l: Line, _ o: CGPoint, _ t: Double, _ a: Double) {
         for p in l.box.pieces {
             guard let w = sungWord(l, p) else { continue }
-            let f = LV.an(t, w.start - 0.1, 0.34)
+            let f = LV.an(t, w.start - 0.1, 0.34 * pace)
             if f <= 0 { continue }
             c.saveGState()
-            c.clip(to: CGRect(x: o.x + p.rect.minX - 14, y: o.y + p.rect.minY - 14,
-                              width: p.rect.width + 28, height: p.rect.height + 14))
+            c.clip(to: CGRect(x: o.x + p.rect.minX - 30, y: o.y + p.rect.minY - 30,
+                              width: p.rect.width + 60, height: p.rect.height + 30))
             c.translateBy(x: 0, y: CGFloat(1 - f) * (p.rect.height + 14))
-            drawPiece(l, p, o, color: .white, alpha: a * f)
+            drawPiece(l, p, o, alpha: a * f)
             c.restoreGState()
         }
     }
 
     /// An unlit neon tube; each word flickers on as it is sung and stays glowing.
     private func neon(_ c: CGContext, _ l: Line, _ o: CGPoint, _ t: Double, _ a: Double) {
-        l.box.draw(at: o, color: LV.mix(accent, .white, 0.45).withAlphaComponent(0.26), alpha: CGFloat(a))
+        inked(l, o, a, color: LV.mix(accent, ink, 0.45).withAlphaComponent(0.26))
         guard let glow = l.glow else { return }
         for p in l.box.pieces {
             guard let w = sungWord(l, p) else { continue }
             let dt = t - (w.start - 0.03)
             if dt <= 0 { continue }
-            let flick = dt < 0.24 ? (Int(dt * 42) % 3 == 1 ? 0.25 : 1) : 0.93 + 0.07 * sin(t * 7 + Double(p.word))
+            let flick = dt < 0.24 * pace ? (Int(dt * 42) % 3 == 1 ? 0.25 : 1) : 0.93 + 0.07 * sin(t * 7 + Double(p.word))
             c.saveGState()
             c.clip(to: CGRect(x: o.x + p.rect.minX - 14, y: o.y + p.rect.minY - 50,
                               width: p.rect.width + 28, height: p.rect.height + 100))
@@ -495,24 +595,31 @@ final class StyleLyricScene: LyricScene {
     private func oneWord(_ c: CGContext, _ l: Line, _ t: Double, _ a: Double) {
         guard let k = l.line.words.lastIndex(where: { t >= $0.start - 0.04 }), l.words.indices.contains(k) else { return }
         let w = l.line.words[k]
-        let p = LV.an(t, w.start - 0.04, 0.2, LV.Ease.expo)
+        let p = LV.an(t, w.start - 0.04, 0.2 * pace, LV.Ease.expo)
         let s = CGFloat(LV.lerp(1.45, 1, p))
         let text = l.words[k]
         let width = max((text as NSString).size(withAttributes: [.font: font]).width, 1)
         let base = font.pointSize
-        let size = min(max(base * (LV.W - sideGap * 2) / width, 40), base)
-        let f = VideoFonts.condensed(size)
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: f, .foregroundColor: UIColor(white: 1, alpha: CGFloat(LV.clamp01(a * p * 2))),
-        ]
-        let tw = (text as NSString).size(withAttributes: attrs).width
+        let size = min(max(base * (LV.W - sideGap * 2 - 60) / width, 40), base)
+        let f = font.withSize(size)
+        let alpha = LV.clamp01(a * p * 2)
+        let tw = (text as NSString).size(withAttributes: [.font: f]).width
         let cx = centreX(tw)
         let cy = centreY(size * 1.1)
         c.saveGState()
         c.translateBy(x: cx, y: cy)
         c.scaleBy(x: s, y: s)
         c.translateBy(x: -cx, y: -cy)
-        (text as NSString).draw(at: CGPoint(x: cx - tw / 2, y: cy - f.lineHeight / 2), withAttributes: attrs)
+        if look.effect == .box {
+            let px = size * 0.22
+            c.setFillColor(around.withAlphaComponent(CGFloat(alpha * (aroundIsWhite ? 0.94 : 0.72))).cgColor)
+            c.addPath(UIBezierPath(roundedRect: CGRect(x: cx - tw / 2 - px, y: cy - size * 0.52, width: tw + px * 2,
+                                                       height: size * 1.02), cornerRadius: px).cgPath)
+            c.fillPath()
+        }
+        let one = TextBox([text], font: f, width: 4000, spacing: 1, maxLines: 1)
+        one.draw(at: CGPoint(x: cx - tw / 2, y: cy - one.height / 2), color: ink, alpha: CGFloat(alpha),
+                 shadow: shadow(size, alpha: alpha), stroke: stroke)
         c.restoreGState()
     }
 }

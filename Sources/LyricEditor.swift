@@ -1,0 +1,544 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+
+/// Blazify Project (C) 2026
+/// Licensed under GPL-3.0
+
+/// The lyric video editor's tools: Your style's own (animation, font, colour, effect, photos,
+/// shape) and the ones every look has (length, timing, words).
+
+/// The tools under the preview. The first six belong to Your style; the rest to every look.
+enum LyricTool: String, CaseIterable, Identifiable {
+    case animation, font, colour, effect, photos, shape, length, timing, words
+
+    var id: String { rawValue }
+
+    var custom: Bool {
+        switch self {
+        case .animation, .font, .colour, .effect, .photos, .shape: return true
+        case .length, .timing, .words: return false
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .animation: return "play.rectangle"
+        case .font: return "textformat"
+        case .colour: return "paintpalette"
+        case .effect: return "sparkles"
+        case .photos: return "photo.on.rectangle"
+        case .shape: return "crop"
+        case .length: return "timer"
+        case .timing: return "arrow.left.and.right"
+        case .words: return "pencil"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .animation: return String(localized: "Animation")
+        case .font: return String(localized: "Font")
+        case .colour: return String(localized: "Colour")
+        case .effect: return String(localized: "Effect")
+        case .photos: return String(localized: "Photos")
+        case .shape: return String(localized: "Shape")
+        case .length: return String(localized: "Length")
+        case .timing: return String(localized: "Timing")
+        case .words: return String(localized: "Words")
+        }
+    }
+}
+
+/// The row of tools, each an icon over its name; the one open is filled.
+struct LyricToolBar: View {
+    @Environment(\.palette) private var palette
+    @ObservedObject var session: LyricVideoSession
+
+    var body: some View {
+        let custom = session.look == .custom
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(LyricTool.allCases.filter { custom || !$0.custom }) { t in
+                    let on = t == session.tool
+                    Button { session.tool = t } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: t.icon).font(.system(size: 20))
+                            Text(t.label)
+                                .font(.system(size: 12, weight: on ? .bold : .medium))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(on ? palette.onAccent : palette.onSurfaceVariant)
+                        .frame(width: 72)
+                        .padding(.vertical, 8)
+                        .background(on ? palette.accent : Color.clear, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+/// A choice: a rounded chip, filled when picked.
+struct LyricChoice: View {
+    @Environment(\.palette) private var palette
+    let label: String
+    let selected: Bool
+    var font: Font? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(font ?? .system(size: 14, weight: selected ? .bold : .medium))
+                .foregroundStyle(selected ? palette.onAccent : palette.onSurface)
+                .lineLimit(1)
+                .padding(.horizontal, 16).padding(.vertical, 9)
+                .background(selected ? palette.accent : palette.surfaceHigh, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct LyricLabel: View {
+    @Environment(\.palette) private var palette
+    let text: String
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: 11, weight: .bold))
+            .tracking(1.5)
+            .foregroundStyle(palette.accent)
+    }
+}
+
+struct LyricHint: View {
+    @Environment(\.palette) private var palette
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 13))
+            .foregroundStyle(palette.onSurfaceVariant)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Chips that wrap onto as many rows as they need.
+struct LyricChips: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0, x + s.width > width {
+                y += row + spacing
+                x = 0
+                row = 0
+            }
+            x += s.width + spacing
+            widest = max(widest, x - spacing)
+            row = max(row, s.height)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + s.width > bounds.maxX {
+                y += row + spacing
+                x = bounds.minX
+                row = 0
+            }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+            x += s.width + spacing
+            row = max(row, s.height)
+        }
+    }
+}
+
+/// The open tool's choices.
+struct LyricToolPanel: View {
+    @Environment(\.palette) private var palette
+    @ObservedObject var session: LyricVideoSession
+    let data: LyricVideoData
+
+    private var text: TextLook { session.text }
+    private var tool: LyricTool { session.look != .custom && session.tool.custom ? .length : session.tool }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            switch tool {
+            case .animation: animation
+            case .font: fonts
+            case .colour: colours
+            case .effect: effects
+            case .photos: LyricPhotoStrip(session: session)
+            case .shape: shapes
+            case .length: lengths
+            case .timing: timing
+            case .words: LyricWordsPanel(session: session, data: data)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func setText(_ change: (inout TextLook) -> Void) {
+        var t = session.text
+        change(&t)
+        session.change(text: t)
+    }
+
+    private var animation: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LyricChips {
+                ForEach(LyricTextStyle.allCases) { s in
+                    LyricChoice(label: s.name, selected: s == text.style) { setText { $0.style = s } }
+                }
+            }
+            LyricLabel(text: String(localized: "Speed"))
+            LyricChips {
+                ForEach(TextPace.allCases) { p in
+                    LyricChoice(label: p.name, selected: p == text.pace) { setText { $0.pace = p } }
+                }
+            }
+        }
+    }
+
+    private var fonts: some View {
+        // Each font shows the song's own words, so the choice is what the video will say.
+        let sample = String((data.lines.first?.text ?? "").prefix(18)).trimmingCharacters(in: .whitespaces)
+        let shown = sample.isEmpty ? "Blazify" : sample
+        return VStack(alignment: .leading, spacing: 10) {
+            LyricChips {
+                ForEach(LyricFont.allCases.filter(\.available)) { f in
+                    LyricChoice(label: f == .auto ? String(localized: "Auto") : shown, selected: f == text.font,
+                                font: f.font(15).map { Font($0) }) { setText { $0.font = f } }
+                }
+            }
+            LyricHint(text: String(localized: "Auto uses the animation's own font."))
+        }
+    }
+
+    private var colours: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LyricLabel(text: String(localized: "Words"))
+            LyricDots(colors: [0xFFFFFF, 0x111111] + session.colours + [0xFFA726], selected: text.color,
+                      auto: data.color.rgb) { c in setText { $0.color = c } }
+            LyricLabel(text: String(localized: "Highlight"))
+            LyricDots(colors: [lyricAutoColor] + session.colours + [0xFFFFFF, 0xFFA726, 0xFF5C93],
+                      selected: text.highlight, auto: data.color.rgb) { c in setText { $0.highlight = c } }
+        }
+    }
+
+    private var effects: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LyricChips {
+                ForEach(TextEffect.allCases) { e in
+                    LyricChoice(label: e.name, selected: e == text.effect) { setText { $0.effect = e } }
+                }
+            }
+            LyricHint(text: String(localized: "Makes the words easy to read on busy photos."))
+        }
+    }
+
+    private var shapes: some View {
+        HStack(spacing: 10) {
+            ForEach(VideoShape.allCases) { s in
+                let on = s == text.shape
+                Button { setText { $0.shape = s } } label: {
+                    VStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 5)
+                            .stroke(on ? palette.onAccent : palette.onSurfaceVariant, lineWidth: 2)
+                            .frame(width: 40 * LV.W / s.h, height: 40)
+                            .frame(height: 44)
+                        Text("\(s.name) · \(s.ratio)")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(on ? palette.onAccent : palette.onSurface)
+                            .lineLimit(1)
+                        Text(s.use)
+                            .font(.system(size: 11))
+                            .foregroundStyle(on ? palette.onAccent : palette.onSurfaceVariant)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(10)
+                    .background(on ? palette.accent : palette.surfaceHigh, in: RoundedRectangle(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var lengths: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LyricChips {
+                ForEach(ClipLength.allCases) { l in
+                    let name = l == .picked ? String(localized: "Lines you picked")
+                        : String(format: String(localized: "%lld s"), l.rawValue)
+                    LyricChoice(label: name, selected: l == session.edits.length) {
+                        var e = session.edits
+                        e.length = l
+                        session.change(edits: e)
+                    }
+                }
+            }
+            LyricHint(text: String(localized: "Longer videos take a little longer to make."))
+        }
+    }
+
+    private var timing: some View {
+        let shift = session.edits.shift
+        func move(_ by: Double) {
+            var e = session.edits
+            e.shift = min(max(((shift + by) * 10).rounded() / 10, -ClipEdits.shiftMax), ClipEdits.shiftMax)
+            session.change(edits: e)
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                LyricChoice(label: "− " + String(localized: "Earlier"), selected: false) { move(ClipEdits.shiftStep) }
+                Text(String(format: String(localized: "%@ s"), String(format: "%+.1f", -shift)))
+                    .font(.system(size: 16, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.onSurface)
+                LyricChoice(label: String(localized: "Later") + " +", selected: false) { move(-ClipEdits.shiftStep) }
+            }
+            HStack {
+                LyricHint(text: String(localized: "Words coming too early or too late? Move them until they match the song."))
+                if shift != 0 {
+                    Button("Reset") {
+                        var e = session.edits
+                        e.shift = 0
+                        session.change(edits: e)
+                    }
+                    .tint(palette.accent)
+                }
+            }
+        }
+    }
+}
+
+/// Colour dots; the song's own colour shows with an A.
+struct LyricDots: View {
+    @Environment(\.palette) private var palette
+    let colors: [UInt32]
+    let selected: UInt32
+    let auto: UInt32
+    let onPick: (UInt32) -> Void
+
+    var body: some View {
+        LyricChips(spacing: 10) {
+            ForEach(Array(unique.enumerated()), id: \.offset) { _, c in
+                let on = c == selected
+                let shown = c == lyricAutoColor ? auto : c
+                Button { onPick(c) } label: {
+                    ZStack {
+                        Circle().fill(Color(uiColor: UIColor(rgb: shown)))
+                            .padding(on ? 5 : 3)
+                        Circle().stroke(on ? palette.accent : palette.onSurfaceVariant.opacity(0.4), lineWidth: on ? 3 : 1)
+                        if c == lyricAutoColor {
+                            Text("A")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(LyricColours.isLight(shown) ? .black : .white)
+                        }
+                    }
+                    .frame(width: 40, height: 40)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(c == lyricAutoColor ? String(localized: "From the song") : "#" + String(c, radix: 16)))
+            }
+        }
+    }
+
+    private var unique: [UInt32] {
+        var out: [UInt32] = []
+        for c in colors where !out.contains(c) { out.append(c) }
+        return out
+    }
+}
+
+/// The lines, each tappable to fix its words.
+struct LyricWordsPanel: View {
+    @Environment(\.palette) private var palette
+    @ObservedObject var session: LyricVideoSession
+    let data: LyricVideoData
+    @State private var editing: Int?
+    @State private var value = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LyricHint(text: String(localized: "Tap a line to fix a word."))
+            ForEach(Array(data.lines.enumerated()), id: \.offset) { j, line in
+                if data.entryIndex.indices.contains(j) {
+                    let fixed = session.edits.texts[data.entryIndex[j]] != nil
+                    Button {
+                        value = line.text
+                        editing = j
+                    } label: {
+                        HStack {
+                            Text(line.text)
+                                .font(.system(size: 15))
+                                .foregroundStyle(palette.onSurface)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 8)
+                            Image(systemName: "pencil")
+                                .foregroundStyle(fixed ? palette.accent : palette.onSurfaceVariant)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .background(palette.surfaceHigh, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .alert(String(localized: "Fix this line"), isPresented: Binding(get: { editing != nil },
+                                                                       set: { if !$0 { editing = nil } })) {
+            TextField("", text: $value)
+            Button("Save") {
+                let t = value.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+                if let j = editing, data.entryIndex.indices.contains(j), !t.isEmpty {
+                    var e = session.edits
+                    e.texts[data.entryIndex[j]] = t
+                    session.change(edits: e)
+                }
+                editing = nil
+            }
+            if let j = editing, data.entryIndex.indices.contains(j), session.edits.texts[data.entryIndex[j]] != nil {
+                Button(String(localized: "Original")) {
+                    var e = session.edits
+                    e.texts[data.entryIndex[j]] = nil
+                    session.change(edits: e)
+                    editing = nil
+                }
+            }
+            Button("Cancel", role: .cancel) { editing = nil }
+        }
+    }
+}
+
+/// The photos in the order they show, the add button first. Hold one and drag it sideways
+/// to move it; the cross takes it out. Filters, dark edges and film grain below.
+struct LyricPhotoStrip: View {
+    @Environment(\.palette) private var palette
+    @ObservedObject var session: LyricVideoSession
+    @State private var items: [PhotosPickerItem] = []
+    @State private var dragging: String?
+    @State private var dragX: CGFloat = 0
+    @State private var startIndex: Int?
+
+    private let step: CGFloat = 64 + 8
+
+    var body: some View {
+        let text = session.text
+        VStack(alignment: .leading, spacing: 10) {
+            LyricHint(text: String(format: String(localized: "Add up to %lld. They change on the song's beat."), PhotoSet.maxPhotos))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if session.photos.count < PhotoSet.maxPhotos {
+                        PhotosPicker(selection: $items, maxSelectionCount: PhotoSet.maxPhotos - session.photos.count,
+                                     matching: .images) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 12).fill(palette.surfaceHigh)
+                                if session.addingPhotos {
+                                    ProgressView().tint(palette.accent)
+                                } else {
+                                    Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
+                                        .foregroundStyle(palette.onSurfaceVariant)
+                                }
+                            }
+                            .frame(width: 64, height: 96)
+                        }
+                        .disabled(session.addingPhotos)
+                        .accessibilityLabel(Text("Add photos"))
+                    }
+                    ForEach(Array(session.photos.ids.enumerated()), id: \.element) { i, id in
+                        thumb(i, id)
+                    }
+                }
+            }
+            if session.photos.count > 1 {
+                LyricHint(text: String(localized: "Hold a photo and drag it to change the order."))
+            }
+            LyricLabel(text: String(localized: "Filter"))
+            LyricChips {
+                ForEach(PhotoFilter.allCases) { f in
+                    LyricChoice(label: f.name, selected: f == text.filter) { set { $0.filter = f } }
+                }
+            }
+            LyricChips {
+                LyricChoice(label: String(localized: "Dark edges"), selected: text.vignette) { set { $0.vignette.toggle() } }
+                LyricChoice(label: String(localized: "Film grain"), selected: text.grain) { set { $0.grain.toggle() } }
+            }
+        }
+        .onChange(of: items) {
+            let picked = items
+            guard !picked.isEmpty else { return }
+            items = []
+            Task {
+                var loaded: [(id: String, data: Data)] = []
+                for item in picked {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        loaded.append((item.itemIdentifier ?? UUID().uuidString, data))
+                    }
+                }
+                await session.addPhotos(loaded)
+            }
+        }
+    }
+
+    private func set(_ change: (inout TextLook) -> Void) {
+        var t = session.text
+        change(&t)
+        session.change(text: t)
+    }
+
+    private func thumb(_ i: Int, _ id: String) -> some View {
+        let lifted = dragging == id
+        return ZStack(alignment: .topTrailing) {
+            Image(uiImage: session.photos.images[i]).resizable().scaledToFill()
+                .frame(width: 64, height: 96)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(lifted ? palette.accent : .clear, lineWidth: 2))
+            Button { session.removePhoto(at: i) } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Color.black.opacity(0.6), in: Circle())
+            }
+            .padding(4)
+            .accessibilityLabel(Text("Remove photo"))
+        }
+        .offset(x: lifted ? dragX : 0)
+        .zIndex(lifted ? 1 : 0)
+        .gesture(
+            LongPressGesture(minimumDuration: 0.3)
+                .sequenced(before: DragGesture(minimumDistance: 0))
+                .onChanged { value in
+                    guard case .second(true, let drag?) = value,
+                          let at = session.photos.ids.firstIndex(of: id) else { return }
+                    if dragging != id {
+                        dragging = id
+                        startIndex = at
+                    }
+                    let from = startIndex ?? at
+                    dragX = drag.translation.width - CGFloat(at - from) * step
+                    if dragX > step / 2, at < session.photos.count - 1 {
+                        session.movePhoto(from: at, to: at + 1)
+                    } else if dragX < -step / 2, at > 0 {
+                        session.movePhoto(from: at, to: at - 1)
+                    }
+                }
+                .onEnded { _ in
+                    dragging = nil
+                    dragX = 0
+                }
+        )
+    }
+}

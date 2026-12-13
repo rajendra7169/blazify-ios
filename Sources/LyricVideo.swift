@@ -88,7 +88,7 @@ struct LyricClip: Equatable {
     /// From the first picked line to the end of the last, with the lines in between, kept to
     /// 6–30 s: a longer pick loses lines from the end, a shorter one runs on into the music.
     /// Nil when the lyrics have no times or nothing usable was picked.
-    static func of(_ lines: [LyricLine], selected: [Int], duration: Double) -> LyricClip? {
+    static func of(_ lines: [LyricLine], selected: [Int], duration: Double, length: Double = 0) -> LyricClip? {
         guard synced(lines) else { return nil }
         let picked = selected.filter { lines.indices.contains($0) }.sorted()
         guard let first = picked.first, let last = picked.last else { return nil }
@@ -97,6 +97,17 @@ struct LyricClip: Equatable {
         // A line timed past the song's end is not a real time (plain lyrics get stand-ins).
         if duration > 0, lines[firstShown].time >= duration { return nil }
         let start = max(lines[firstShown].time - lead, 0)
+        // A set length: from the first picked line on, with every line that starts in it.
+        if length > 0 {
+            var end = start + length
+            if duration > 0 { end = min(end, duration) }
+            let firstTime = lines[firstShown].time
+            let all = lines.indices.filter { i in
+                i >= firstShown && usable(lines[i]) && lines[i].time >= firstTime && lines[i].time < end - 1
+            }
+            if all.isEmpty || end - start < 2 { return nil }
+            return LyricClip(start: start, end: end, lines: all)
+        }
         var end = lineEnd(lines, shown.last!) + tail
         if end - start > maxLength {
             shown = shown.filter { lines[$0].time < start + maxLength - 1.5 }
@@ -110,16 +121,22 @@ struct LyricClip: Equatable {
 
     /// The lines on the video's clock, each word with its time: the lyrics' own word
     /// stamps when they match the line, otherwise the line's time spread over its words.
-    func videoLines(_ lines: [LyricLine]) -> [VideoLine] {
+    /// `shift` moves the words earlier (positive) or later against the sound; `texts` are
+    /// lines whose words were fixed, by the lyric's index.
+    func videoLines(_ lines: [LyricLine], shift: Double = 0, texts: [Int: String] = [:]) -> [VideoLine] {
         let length = seconds
+        let base = start + shift
         return self.lines.map { i in
             let line = lines[i]
-            let s = line.time - start
+            let s = max(line.time - base, 0)
             let next = lines[(i + 1)...].first { $0.time > line.time }?.time
-            let e = max(min(next.map { $0 - start } ?? s + 4, length - 0.2), s + 0.4)
-            let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let e = max(min(next.map { $0 - base } ?? s + 4, length - 0.2), s + 0.4)
+            let fixed = texts[i]
+            let text = (fixed ?? line.text).trimmingCharacters(in: .whitespacesAndNewlines)
+            // Fixed words lose the provider's word stamps; the line's time is spread over them.
+            let source = fixed == nil ? line : LyricLine(time: line.time, text: text)
             return VideoLine(text: text, start: s, end: e,
-                             words: LyricClip.words(text, line: line, start: s, end: e, base: start))
+                             words: LyricClip.words(text, line: source, start: s, end: e, base: base))
         }
     }
 
@@ -184,10 +201,12 @@ final class LyricVideoData {
     let songDuration: Double
     let logo: UIImage
     let logoWhite: UIImage
+    /// Which lyric each line is, for fixing its words.
+    let entryIndex: [Int]
 
     init(videoId: String, title: String, artist: String, cover: UIImage, backdrop: UIImage,
          color: UIColor, lines: [VideoLine], seconds: Double, songStart: Double,
-         songEnd: Double, songDuration: Double, logo: UIImage, logoWhite: UIImage) {
+         songEnd: Double, songDuration: Double, logo: UIImage, logoWhite: UIImage, entryIndex: [Int] = []) {
         self.videoId = videoId
         self.title = title
         self.artist = artist
@@ -201,12 +220,13 @@ final class LyricVideoData {
         self.songDuration = songDuration
         self.logo = logo
         self.logoWhite = logoWhite
+        self.entryIndex = entryIndex
     }
 
     /// A moment partway through the first line, where every look has something to show.
     var stillTime: Double {
         guard let first = lines.first else { return seconds / 2 }
-        return first.start + (first.end - first.start) * 0.6
+        return min(max(first.start + (first.end - first.start) * 0.6, 0), seconds)
     }
 }
 
@@ -387,9 +407,11 @@ final class TextBox {
                   font: font, width: width, align: align, spacing: spacing, maxLines: maxLines)
     }
 
-    /// Draws every piece, or only those `only` lets through, at `origin`.
+    /// Draws every piece, or only those `only` lets through, at `origin`. A stroke, when
+    /// given, goes round each piece first (its colour, and its width as a share of the size).
     func draw(at origin: CGPoint, color: UIColor, alpha: CGFloat,
-              shadow: NSShadow? = nil, only: ((Piece) -> CGFloat?)? = nil) {
+              shadow: NSShadow? = nil, stroke: (UIColor, CGFloat)? = nil,
+              only: ((Piece) -> CGFloat?)? = nil) {
         guard alpha > 0.004 else { return }
         let pad = (lineHeight - font.lineHeight) / 2
         for p in pieces {
@@ -398,14 +420,26 @@ final class TextBox {
                 guard let f = only(p), f > 0.004 else { continue }
                 a *= f
             }
+            let at = CGPoint(x: origin.x + p.rect.minX, y: origin.y + p.rect.minY + pad)
+            if let stroke {
+                (p.text as NSString).draw(at: at, withAttributes: [
+                    .font: font, .strokeColor: stroke.0.withAlphaComponent(stroke.0.cgColor.alpha * a),
+                    .strokeWidth: stroke.1 * 100,
+                ])
+            }
             var attrs: [NSAttributedString.Key: Any] = [
                 .font: font, .foregroundColor: color.withAlphaComponent(color.cgColor.alpha * a),
             ]
             if let shadow { attrs[.shadow] = shadow }
-            (p.text as NSString).draw(at: CGPoint(x: origin.x + p.rect.minX,
-                                                  y: origin.y + p.rect.minY + pad),
-                                      withAttributes: attrs)
+            (p.text as NSString).draw(at: at, withAttributes: attrs)
         }
+    }
+
+    /// Each row's left, right, top and bottom, for boxes behind the words.
+    var rows: [CGRect] {
+        var out: [CGFloat: CGRect] = [:]
+        for p in pieces { out[p.rect.minY] = out[p.rect.minY].map { $0.union(p.rect) } ?? p.rect }
+        return out.values.sorted { $0.minY < $1.minY }
     }
 }
 
@@ -457,6 +491,12 @@ final class LyricBlock {
 /// of the 1080 × 1920 canvas, with UIKit's drawing context already pushed.
 protocol LyricScene: AnyObject {
     func draw(_ c: CGContext, _ t: Double)
+    /// The frame's height on the 1080-wide drawing.
+    var frameH: CGFloat { get }
+}
+
+extension LyricScene {
+    var frameH: CGFloat { LV.H }
 }
 
 enum LyricScenes {
@@ -465,18 +505,18 @@ enum LyricScenes {
         case .cover: return CoverLyricScene(d)
         case .poster: return PosterLyricScene(d)
         case .paper: return PaperLyricScene(d)
-        case .custom: return StyleLyricScene(d, photos: spec.photos.images, style: spec.style,
-                                             beats: beats, place: spec.place)
+        case .custom: return StyleLyricScene(d, photos: spec.photos.images, look: spec.text, beats: beats)
         }
     }
 
-    /// A still of the scene at `t`, `height` pixels tall.
+    /// A still of the scene at `t`, `height` pixels tall for a tall frame (others keep the width).
     static func still(_ scene: LyricScene, _ t: Double, height: CGFloat) -> UIImage {
         let k = height / LV.H
+        let h = scene.frameH * k
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
-        return UIGraphicsImageRenderer(size: CGSize(width: LV.W * k, height: height), format: format)
+        return UIGraphicsImageRenderer(size: CGSize(width: LV.W * k, height: h), format: format)
             .image { ctx in
                 ctx.cgContext.scaleBy(x: k, y: k)
                 scene.draw(ctx.cgContext, t)

@@ -6,220 +6,62 @@ import UIKit
 /// Blazify Project (C) 2026
 /// Licensed under GPL-3.0
 
-/// One video being made: its progress, the latest frame, and the file when it is done.
-@MainActor
-final class LyricRender: ObservableObject {
-    let spec: LyricSpec
-    @Published var progress: Double = 0
-    @Published var phase: LyricVideoMaker.Phase = .song
-    @Published var frame: UIImage?
-    var task: Task<URL, Error>?
-    var file: URL?
-    var failed = false
-
-    init(spec: LyricSpec) { self.spec = spec }
-
-    var isActive: Bool { task != nil && file == nil && !failed }
-}
-
-/// The lyric video screen's state: the step it is on, the looks' stills and the renders.
-@MainActor
-final class LyricVideoSession: ObservableObject {
-    enum Step: Equatable {
-        case loading, noTiming, pick, making(String), done(URL), failed
-    }
-
-    let request: LyricVideoRequest
-    @Published var step: Step = .loading
-    @Published var data: LyricVideoData?
-    @Published var look: LyricVideoLook = .cover { didSet { scheduleAhead() } }
-    @Published var style: LyricTextStyle = .karaoke { didSet { customChanged() } }
-    @Published var photos: PhotoSet = .none { didSet { customChanged() } }
-    @Published var place = TextPlace() { didSet { customChanged() } }
-    /// True once the song's sound is in and its beats found: previews then change on the beat.
-    @Published var beatsReady = false
-    @Published var addingPhotos = false
-    @Published var withSound = true
-    // Keyed by the video's id, so each style and set of photos has its own still and file.
-    @Published var previews: [String: UIImage] = [:]
-    @Published var made: Set<String> = []
-    @Published private(set) var renders: [String: LyricRender] = [:]
-    private var ahead: Task<Void, Never>?
-
-    init(request: LyricVideoRequest) { self.request = request }
-
-    func specOf(_ l: LyricVideoLook) -> LyricSpec {
-        l == .custom ? LyricSpec(look: l, style: style, photos: photos, place: place) : LyricSpec(look: l)
-    }
-
-    var spec: LyricSpec { specOf(look) }
-
-    func start() async {
-        guard data == nil else { return }
-        guard let d = await LyricVideoMaker.load(request) else {
-            step = LyricClip.synced(request.lines) ? .failed : .noTiming
-            return
-        }
-        data = d
-        step = .pick
-        // Each still is a real frame, partway through the first line.
-        let specs = LyricVideoLook.allCases.map { specOf($0) }
-        let stills = await LyricVideoSession.stills(d, specs)
-        previews.merge(stills) { _, new in new }
-        for sp in specs where LyricVideoMaker.ready(d, spec: sp) != nil { made.insert(sp.id) }
-        scheduleAhead()
-        // The song is fetched while the person chooses, so the preview already changes on the beat.
-        _ = try? await LyricVideoMaker.prepare(d)
-        for k in previews.keys where k.hasPrefix("custom") { previews[k] = nil }
-        beatsReady = true
-        customChanged()
-    }
-
-    nonisolated static func stills(_ d: LyricVideoData, _ specs: [LyricSpec]) async -> [String: UIImage] {
-        let t = d.stillTime
-        return await Task.detached(priority: .userInitiated) { () -> [String: UIImage] in
-            var out: [String: UIImage] = [:]
-            for sp in specs { out[sp.id] = LyricScenes.still(LyricVideoMaker.scene(d, sp), t, height: 432) }
-            return out
-        }.value
-    }
-
-    /// Your style's still follows its text animation and photos.
-    private var stillTask: Task<Void, Never>?
-
-    private func customChanged() {
-        guard let d = data else { return }
-        let sp = specOf(.custom)
-        if look == .custom { scheduleAhead() }
-        guard previews[sp.id] == nil else { return }
-        stillTask?.cancel()
-        stillTask = Task {
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            guard !Task.isCancelled else { return }
-            let still = await LyricVideoSession.stills(d, [sp])
-            previews.merge(still) { _, new in new }
-            if LyricVideoMaker.ready(d, spec: sp) != nil { made.insert(sp.id) }
-        }
-    }
-
-    /// The photos picked, added after the ones already there.
-    func addPhotos(_ picked: [(id: String, data: Data)]) async {
-        guard !picked.isEmpty else { return }
-        addingPhotos = true
-        photos = await LyricVideoMaker.photos(picked, adding: photos)
-        addingPhotos = false
-        look = .custom
-    }
-
-    func removePhoto(at i: Int) {
-        guard photos.images.indices.contains(i) else { return }
-        photos = photos.removing(at: i)
-    }
-
-    /// The video picked starts being made a moment after it is picked, so Make usually finds
-    /// it done. One left behind is stopped unless it is nearly done.
-    private func scheduleAhead() {
-        ahead?.cancel()
-        let want = spec
-        guard let d = data, step == .pick, !made.contains(want.id) else { return }
-        ahead = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
-            guard let self, !Task.isCancelled else { return }
-            for (id, r) in self.renders where id != want.id && r.isActive && r.progress < 0.6 {
-                r.task?.cancel()
-                self.renders[id] = nil
-            }
-            _ = self.render(d, want)
-        }
-    }
-
-    func render(_ d: LyricVideoData, _ sp: LyricSpec) -> LyricRender {
-        if let r = renders[sp.id], !r.failed, r.task != nil { return r }
-        let r = LyricRender(spec: sp)
-        r.task = Task.detached(priority: .userInitiated) {
-            try await LyricVideoMaker.make(d, spec: sp, progress: { ph, p in
-                Task { @MainActor in
-                    r.phase = ph
-                    r.progress = ph == .song ? p * 0.15 : 0.15 + p * 0.85
-                }
-            }, preview: { image in
-                Task { @MainActor in r.frame = image }
-            })
-        }
-        renders[sp.id] = r
-        Task { [weak self] in
-            do {
-                r.file = try await r.task!.value
-                self?.made.insert(sp.id)
-            } catch {
-                r.failed = true
-                if self?.renders[sp.id] === r { self?.renders[sp.id] = nil }
-            }
-        }
-        return r
-    }
-
-    func make() {
-        guard let d = data else { return }
-        let sp = spec
-        UIApplication.shared.isIdleTimerDisabled = true
-        let r = render(d, sp)
-        step = .making(sp.id)
-        Task {
-            defer { UIApplication.shared.isIdleTimerDisabled = false }
-            do {
-                let file = try await r.task!.value
-                made.insert(sp.id)
-                step = .done(withSound ? file : try await LyricVideoMaker.withoutSound(file))
-            } catch is CancellationError {
-                return
-            } catch {
-                renders[sp.id] = nil
-                step = .failed
-            }
-        }
-    }
-
-    func close() {
-        ahead?.cancel()
-        for r in renders.values where r.isActive { r.task?.cancel() }
-        UIApplication.shared.isIdleTimerDisabled = false
-    }
-}
-
 /// The lyric video: the lines picked on the lyrics screen, sung word by word over the song's
-/// own sound, in a look of the person's choosing. Pick a look, wait a few seconds, share or save.
+/// own sound, in a look of the person's choosing. Pick a look, shape it with the tools, wait a
+/// few seconds, share or save. Follows the app's light or dark theme.
 struct LyricVideoView: View {
     @StateObject private var session: LyricVideoSession
+    @ObservedObject private var theme = AppTheme.shared
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
 
     init(request: LyricVideoRequest) {
         _session = StateObject(wrappedValue: LyricVideoSession(request: request))
     }
 
+    private var dark: Bool {
+        switch theme.darkMode {
+        case .on: return true
+        case .off: return false
+        case .auto: return scheme == .dark
+        }
+    }
+
     var body: some View {
+        let palette = Palette(dark: dark)
         VStack(spacing: 0) {
-            HStack {
-                Text(session.step == .pick ? "" : String(localized: "Lyrics as a video"))
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(.white)
+            HStack(spacing: 0) {
+                Text("Lyrics as a video")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(palette.onSurface)
+                    .lineLimit(1)
                 Spacer()
+                if session.step == .pick, !session.history.isEmpty {
+                    Button { session.undo() } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(palette.onSurface)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel(Text("Undo"))
+                }
                 Button { session.close(); dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(palette.onSurface)
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel(Text("Close"))
             }
-            .padding(.top, 6)
+            .padding(.top, 4)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.easeInOut(duration: 0.25), value: session.step)
         }
-        .padding(.horizontal, 22)
-        .background(Color.black.ignoresSafeArea())
-        .preferredColorScheme(.dark)
+        .padding(.horizontal, 20)
+        .background(palette.surface.ignoresSafeArea())
+        .environment(\.palette, palette)
+        .preferredColorScheme(dark ? .dark : .light)
         .task { await session.start() }
         .onDisappear { session.close() }
     }
@@ -227,7 +69,7 @@ struct LyricVideoView: View {
     @ViewBuilder private var content: some View {
         switch session.step {
         case .loading:
-            ProgressView().tint(Blaze.amber)
+            ProgressView()
         case .noTiming:
             LyricVideoNote(text: String(localized: "These lyrics have no timing, so a video can't follow them. Try lyrics from another source in the lyrics menu."))
         case .failed:
@@ -238,82 +80,111 @@ struct LyricVideoView: View {
                 }
             }
         case .pick:
-            LyricVideoPick(session: session)
+            if let data = session.data {
+                LyricVideoPick(session: session, data: data)
+            } else {
+                ProgressView()
+            }
         case .making(let id):
             if let r = session.renders[id] {
                 LyricVideoMaking(render: r, data: session.data)
             } else {
-                ProgressView().tint(Blaze.amber)
+                ProgressView()
             }
-        case .done(let url):
-            LyricVideoDone(file: url, startAt: session.withSound ? nil : session.data?.songStart) {
+        case .done(let url, let frameH):
+            LyricVideoDone(file: url, frameH: frameH, startAt: session.withSound ? nil : session.data?.songStart) {
                 session.step = .pick
             }
         }
     }
 }
 
+/// The editor: the looks, Your style's preview, the tools and the open tool's choices, the
+/// song switch, and Make video.
 private struct LyricVideoPick: View {
+    @Environment(\.palette) private var palette
     @ObservedObject var session: LyricVideoSession
+    let data: LyricVideoData
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("BLAZIFY · " + String(localized: "Lyrics").uppercased())
-                            .font(.system(size: 12, weight: .bold))
-                            .tracking(2.5)
-                            .foregroundStyle(Blaze.amber)
-                            .padding(.top, 12)
-                        Text("Lyrics as a video")
-                            .font(.system(size: 40, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .padding(.top, 10)
-                        Text(String(format: String(localized: "%@ · %lld s"), session.request.title,
-                                    Int((session.data?.seconds ?? 0).rounded())))
-                            .font(.system(size: 15))
-                            .foregroundStyle(.white.opacity(0.7))
-                            .lineLimit(1)
-                            .padding(.top, 12)
-                        HStack(spacing: 8) {
-                            ForEach(LyricVideoLook.allCases) { l in
-                                let sp = session.specOf(l)
-                                LyricLookCard(look: l, preview: session.previews[sp.id], selected: l == session.look,
-                                              ready: session.made.contains(sp.id), render: session.renders[sp.id]) {
-                                    session.look = l
+        let custom = session.look == .custom
+        let spec = session.spec
+        GeometryReader { geo in
+            VStack(alignment: .leading, spacing: 0) {
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(String(format: String(localized: "%@ · %lld s"), session.request.title,
+                                        Int(data.seconds.rounded())))
+                                .font(.system(size: 14))
+                                .foregroundStyle(palette.onSurfaceVariant)
+                                .lineLimit(1)
+                            cards(width: min((geo.size.width - 24) / 4, 110))
+                                .padding(.top, 12)
+                            if custom {
+                                let size = fit(geo.size.width, min(geo.size.height * 0.58, 520), spec.frameH)
+                                VStack(spacing: 0) {
+                                    LyricLivePreview(data: data, spec: spec, still: session.previews[spec.id],
+                                                     beatsReady: session.beatsReady, place: session.text.place) { p in
+                                        var t = session.text
+                                        t.place = p
+                                        session.change(text: t)
+                                    }
+                                    .frame(width: size.width, height: size.height)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                    LyricSizeRow(session: session)
                                 }
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 16)
+                                .id("preview")
                             }
+                            LyricToolBar(session: session)
+                                .padding(.top, 16)
+                            LyricToolPanel(session: session, data: data)
+                                .padding(.top, 14)
+                            soundRow
+                                .padding(.top, 18)
+                                .padding(.bottom, 14)
                         }
-                        .padding(.top, 22)
-                        if session.look == .custom, let data = session.data {
-                            LyricStylePanel(session: session, data: data)
-                                .padding(.top, 22)
-                                .id("panel")
-                            LyricPhotoRow(session: session)
-                                .padding(.top, 20)
+                    }
+                    // Picking Your style scrolls its preview up into view, whole.
+                    .onChange(of: session.look) {
+                        guard session.look == .custom else { return }
+                        Task {
+                            try? await Task.sleep(nanoseconds: 80_000_000)
+                            withAnimation { proxy.scrollTo("preview", anchor: .top) }
                         }
-                        soundRow
-                            .padding(.top, 18)
-                            .padding(.bottom, 16)
-                            .id("end")
                     }
                 }
-                // Picking Your style scrolls its preview up to the top, whole, with the choices below it.
-                .onChange(of: session.look) {
-                    guard session.look == .custom else { return }
-                    Task {
-                        try? await Task.sleep(nanoseconds: 80_000_000)
-                        withAnimation { proxy.scrollTo("panel", anchor: .top) }
+                Text("For personal sharing. Songs and lyrics belong to their owners, and apps may mute or claim videos with music.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.onSurfaceVariant.opacity(0.7))
+                LyricVideoPill(title: String(localized: "Make video"), primary: true) { session.make() }
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
+            }
+        }
+    }
+
+    /// The biggest frame of this shape that fits `w` by `h`.
+    private func fit(_ w: CGFloat, _ h: CGFloat, _ frameH: CGFloat) -> CGSize {
+        let ratio = frameH / LV.W
+        let height = min(h, w * ratio)
+        return CGSize(width: height / ratio, height: height)
+    }
+
+    private func cards(width: CGFloat) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(LyricVideoLook.allCases) { l in
+                    let sp = session.specOf(l)
+                    LyricLookCard(look: l, preview: session.previews[sp.id], selected: l == session.look,
+                                  ready: session.made.contains(sp.id), render: session.renders[sp.id]) {
+                        session.look = l
                     }
+                    .frame(width: width)
                 }
             }
-            Text("For personal sharing. Songs and lyrics belong to their owners, and apps may mute or claim videos with music.")
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.35))
-            LyricVideoPill(title: String(localized: "Make video"), primary: true) { session.make() }
-                .padding(.top, 10)
-                .padding(.bottom, 16)
         }
     }
 
@@ -323,23 +194,69 @@ private struct LyricVideoPick: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Song in the video")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(palette.onSurface)
                     Text(session.withSound
                          ? String(localized: "Ready for WhatsApp Status and anywhere else.")
                          : String(localized: "Add the song yourself in TikTok or Instagram, so the video joins the song's page."))
                         .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(palette.onSurfaceVariant)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer()
-                Toggle("", isOn: $session.withSound).labelsHidden().tint(Blaze.amber)
+                Toggle("", isOn: $session.withSound).labelsHidden().tint(palette.accent)
             }
         }
         .buttonStyle(.plain)
     }
 }
 
+/// Text size by tap, for those who would rather not pinch, and Reset for size and place.
+struct LyricSizeRow: View {
+    @Environment(\.palette) private var palette
+    @ObservedObject var session: LyricVideoSession
+
+    var body: some View {
+        let place = session.text.place
+        VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                sizeButton("A−", String(localized: "Smaller words"), -0.1)
+                sizeButton("A+", String(localized: "Bigger words"), 0.1)
+                if place != TextPlace() {
+                    Button("Reset") {
+                        var t = session.text
+                        t.place = TextPlace()
+                        session.change(text: t)
+                    }
+                    .tint(palette.accent)
+                }
+            }
+            Text("Drag the words to move them. Pinch or use A− and A+ to resize.")
+                .font(.system(size: 12))
+                .foregroundStyle(palette.onSurfaceVariant)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.top, 8)
+    }
+
+    private func sizeButton(_ label: String, _ description: String, _ step: Double) -> some View {
+        Button {
+            var t = session.text
+            t.place.scale = TextPlace.sized(t.place.scale + step)
+            session.change(text: t)
+        } label: {
+            Text(label)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(palette.onSurface)
+                .frame(width: 56, height: 34)
+                .overlay(Capsule().stroke(palette.onSurfaceVariant.opacity(0.4), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(description))
+    }
+}
+
 private struct LyricLookCard: View {
+    @Environment(\.palette) private var palette
     let look: LyricVideoLook
     let preview: UIImage?
     let selected: Bool
@@ -352,30 +269,32 @@ private struct LyricLookCard: View {
             VStack(spacing: 8) {
                 ZStack(alignment: .topTrailing) {
                     RoundedRectangle(cornerRadius: 14)
-                        .fill(Color.white.opacity(0.06))
+                        .fill(palette.surfaceHigh)
                         .aspectRatio(9.0 / 16.0, contentMode: .fit)
                         .overlay {
                             if let preview {
                                 Image(uiImage: preview).resizable().scaledToFill()
                             } else {
-                                ProgressView().tint(Blaze.amber)
+                                ProgressView()
                             }
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                         .overlay(RoundedRectangle(cornerRadius: 14)
-                            .stroke(selected ? Blaze.amber : Color.white.opacity(0.12), lineWidth: selected ? 2.5 : 1))
+                            .stroke(selected ? palette.accent : palette.onSurfaceVariant.opacity(0.2),
+                                    lineWidth: selected ? 2.5 : 1))
                     if ready {
                         Text("Ready")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(palette.onAccent)
                             .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(Blaze.amber, in: Capsule())
+                            .background(palette.accent, in: Capsule())
                             .padding(6)
                     }
                 }
                 Text(look.name)
                     .font(.system(size: 14, weight: selected ? .bold : .medium))
-                    .foregroundStyle(selected ? Blaze.amber : .white)
+                    .foregroundStyle(selected ? palette.accent : palette.onSurface)
+                    .lineLimit(1)
                 Group {
                     if let render, !ready, render.isActive {
                         LyricRenderBar(render: render)
@@ -392,15 +311,17 @@ private struct LyricLookCard: View {
 }
 
 private struct LyricRenderBar: View {
+    @Environment(\.palette) private var palette
     @ObservedObject var render: LyricRender
 
     var body: some View {
-        ProgressView(value: render.progress).tint(Blaze.amber)
+        ProgressView(value: render.progress).tint(palette.accent)
     }
 }
 
 /// The wait: the video taking shape, a turning spark, what is happening.
 private struct LyricVideoMaking: View {
+    @Environment(\.palette) private var palette
     @ObservedObject var render: LyricRender
     let data: LyricVideoData?
     @State private var tick = 0
@@ -424,8 +345,8 @@ private struct LyricVideoMaking: View {
         VStack(spacing: 0) {
             Spacer()
             RoundedRectangle(cornerRadius: 18)
-                .fill(Color.white.opacity(0.06))
-                .aspectRatio(9.0 / 16.0, contentMode: .fit)
+                .fill(palette.surfaceHigh)
+                .aspectRatio(LV.W / render.spec.frameH, contentMode: .fit)
                 .frame(height: 300)
                 .overlay {
                     if let frame = render.frame { Image(uiImage: frame).resizable().scaledToFill() }
@@ -434,24 +355,24 @@ private struct LyricVideoMaking: View {
             HStack(spacing: 0) {
                 Text(Self.glyphs[tick % Self.glyphs.count])
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Blaze.amber)
+                    .foregroundStyle(palette.accent)
                     .frame(width: 28)
                 Text(NSLocalizedString(Self.verbs[(tick / 12) % Self.verbs.count], comment: "") + "…")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(palette.onSurface)
                 Text("\(Int(render.progress * 100))%")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Blaze.amber)
+                    .foregroundStyle(palette.accent)
                     .padding(.leading, 10)
             }
             .padding(.top, 26)
             Text(stepText)
                 .font(.system(size: 14))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(palette.onSurfaceVariant)
                 .lineLimit(1)
                 .padding(.top, 8)
             ProgressView(value: render.progress)
-                .tint(Blaze.amber)
+                .tint(palette.accent)
                 .frame(maxWidth: 240)
                 .padding(.top, 14)
             LyricVideoNote(text: String(localized: "Keep Blazify open until it's done."))
@@ -486,7 +407,9 @@ final class LyricLoopPlayer: ObservableObject {
 }
 
 private struct LyricVideoDone: View {
+    @Environment(\.palette) private var palette
     let file: URL
+    let frameH: CGFloat
     let startAt: Double?
     let onAnother: () -> Void
     @StateObject private var loop = LyricLoopPlayer()
@@ -495,7 +418,7 @@ private struct LyricVideoDone: View {
     var body: some View {
         VStack(spacing: 0) {
             VideoPlayer(player: loop.player)
-                .aspectRatio(9.0 / 16.0, contentMode: .fit)
+                .aspectRatio(LV.W / frameH, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .frame(maxHeight: .infinity)
                 .padding(.top, 8)
@@ -512,7 +435,7 @@ private struct LyricVideoDone: View {
             }
             .padding(.top, 16)
             Button(action: onAnother) {
-                Text("Try another look").foregroundStyle(.white.opacity(0.7))
+                Text("Try another look").foregroundStyle(palette.onSurfaceVariant)
             }
             .padding(.vertical, 12)
         }
@@ -550,18 +473,20 @@ enum LyricShare {
 }
 
 struct LyricVideoNote: View {
+    @Environment(\.palette) private var palette
     let text: String
 
     var body: some View {
         Text(text)
             .font(.system(size: 14))
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(palette.onSurfaceVariant)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
     }
 }
 
 struct LyricVideoPill: View {
+    @Environment(\.palette) private var palette
     let title: String
     let primary: Bool
     let action: () -> Void
@@ -570,10 +495,10 @@ struct LyricVideoPill: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(primary ? .black : .white)
+                .foregroundStyle(primary ? .black : palette.onSurface)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
-                .background(primary ? AnyShapeStyle(Blaze.gradient) : AnyShapeStyle(Color.white.opacity(0.1)),
+                .background(primary ? AnyShapeStyle(Blaze.gradient) : AnyShapeStyle(palette.surfaceHigh),
                             in: Capsule())
         }
         .buttonStyle(.plain)
