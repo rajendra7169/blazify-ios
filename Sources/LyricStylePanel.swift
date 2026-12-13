@@ -11,72 +11,166 @@ struct LyricStylePanel: View {
     let data: LyricVideoData
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            let sp = session.specOf(.custom)
-            LyricLivePreview(data: data, spec: sp, still: session.previews[sp.id])
-                .aspectRatio(9.0 / 16.0, contentMode: .fit)
-                .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(String(localized: "Text animation").uppercased())
-                    .font(.system(size: 11, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(Blaze.amber)
-                    .padding(.bottom, 2)
-                ForEach(LyricTextStyle.allCases) { s in
-                    let on = s == session.style
-                    Button { session.style = s } label: {
-                        Text(s.name)
-                            .font(.system(size: 14, weight: on ? .bold : .medium))
-                            .foregroundStyle(on ? .black : .white)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(on ? Blaze.amber : Color.white.opacity(0.08), in: Capsule())
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                let sp = session.specOf(.custom)
+                LyricLivePreview(data: data, spec: sp, still: session.previews[sp.id],
+                                 beatsReady: session.beatsReady,
+                                 place: session.place) { session.place = $0 }
+                    .aspectRatio(9.0 / 16.0, contentMode: .fit)
+                    .frame(height: 340)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(String(localized: "Text animation").uppercased())
+                        .font(.system(size: 11, weight: .bold))
+                        .tracking(1.5)
+                        .foregroundStyle(Blaze.amber)
+                        .padding(.bottom, 2)
+                    ForEach(LyricTextStyle.allCases) { s in
+                        let on = s == session.style
+                        Button { session.style = s } label: {
+                            Text(s.name)
+                                .font(.system(size: 14, weight: on ? .bold : .medium))
+                                .foregroundStyle(on ? .black : .white)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                .background(on ? Blaze.amber : Color.white.opacity(0.08), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    // Size, for those who would rather tap than pinch.
+                    HStack(spacing: 6) {
+                        sizeButton("A−", String(localized: "Smaller words"), -0.1)
+                        sizeButton("A+", String(localized: "Bigger words"), 0.1)
+                    }
+                    .padding(.top, 4)
+                }
+            }
+            HStack(alignment: .center) {
+                Text("Drag the words to move them. Pinch or use A− and A+ to resize.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.7))
+                Spacer(minLength: 8)
+                if session.place != TextPlace() {
+                    Button("Reset") { session.place = TextPlace() }.tint(Blaze.amber)
                 }
             }
         }
     }
+
+    private func sizeButton(_ label: String, _ description: String, _ step: Double) -> some View {
+        Button {
+            session.place.scale = TextPlace.sized(session.place.scale + step)
+        } label: {
+            Text(label)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .background(Color.white.opacity(0.08), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(description))
+    }
 }
 
-/// The video playing in small, drawn as it plays so a new animation shows at once: about
-/// 15 frames a second, drawn off the main thread. With Reduce Motion on it shows the still.
+/// Holds the latest place for the drawing loop, which outlives any one value of the view.
+final class LyricPlaceBox {
+    var place = TextPlace()
+}
+
+/// The video playing in small, drawn as it plays so a new animation shows at once; drag the
+/// words to move them and pinch to size them. About 25 frames a second, drawn off the main
+/// thread; a move only shifts the words, a new size makes the scene again. With Reduce Motion
+/// on it shows the still, and the words can still be moved.
 struct LyricLivePreview: View {
     let data: LyricVideoData
     let spec: LyricSpec
     let still: UIImage?
+    let beatsReady: Bool
+    let place: TextPlace
+    let onPlace: (TextPlace) -> Void
+
     @State private var frame: UIImage?
+    @State private var box = LyricPlaceBox()
+    @State private var dragFrom: TextPlace?
+    @State private var pinchFrom: Double?
     @Environment(\.accessibilityReduceMotion) private var calm
 
+    /// What is baked into the scene; the place's x and y are not.
+    private var sceneKey: String {
+        "\(spec.style.rawValue)-\(spec.photos.key)-\(place.scale)-\(beatsReady)-\(calm)"
+    }
+
     var body: some View {
-        ZStack {
-            Color.white.opacity(0.06)
-            if let image = frame ?? still {
-                Image(uiImage: image).resizable().scaledToFill()
+        GeometryReader { geo in
+            ZStack {
+                Color.white.opacity(0.06)
+                if let image = frame ?? still {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                }
             }
+            .contentShape(Rectangle())
+            .gesture(drag(geo.size).simultaneously(with: pinch))
         }
-        .task(id: spec.id + (calm ? "-calm" : "")) {
+        .onAppear { box.place = place }
+        .onChange(of: place) { box.place = place }
+        .task(id: sceneKey) {
             frame = nil
             guard !calm, let first = data.lines.first else { return }
             let from = max(first.start - 0.4, 0)
-            let to = min(data.seconds, (data.lines.count > 1 ? data.lines[1].end : first.end) + 0.4, from + 7)
+            let next = data.lines.count > 2 ? data.lines[2].end : (data.lines.count > 1 ? data.lines[1].end : first.end)
+            let to = min(data.seconds, next + 0.4, from + 9)
             guard to - from >= 0.5 else { return }
             let d = data
             let sp = spec
-            let scene = await Task.detached(priority: .userInitiated) { LyricScenes.make(sp, d) }.value
+            let scene = await Task.detached(priority: .userInitiated) { LyricVideoMaker.scene(d, sp) }.value
+            let holder = box
             let t0 = Date()
             while !Task.isCancelled {
-                let t = from + Date().timeIntervalSince(t0).truncatingRemainder(dividingBy: to - from)
-                let image = await Task.detached(priority: .userInitiated) {
-                    LyricScenes.still(scene, t, height: 480)
+                let began = Date()
+                let t = from + began.timeIntervalSince(t0).truncatingRemainder(dividingBy: to - from)
+                let image = await Task.detached(priority: .userInitiated) { () -> UIImage in
+                    (scene as? StyleLyricScene)?.place = holder.place
+                    return LyricScenes.still(scene, t, height: 480)
                 }.value
                 guard !Task.isCancelled else { break }
                 frame = image
-                try? await Task.sleep(nanoseconds: 66_000_000)
+                let spent = Date().timeIntervalSince(began)
+                try? await Task.sleep(nanoseconds: UInt64(max(0.04 - spent, 0.008) * 1_000_000_000))
             }
         }
+    }
+
+    private func drag(_ size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { v in
+                let start = dragFrom ?? place
+                if dragFrom == nil { dragFrom = place }
+                var p = place
+                p.x = min(max(start.x + v.translation.width / max(size.width, 1), 0), 1)
+                p.y = min(max(start.y + v.translation.height / max(size.height, 1), 0), 1)
+                box.place = p
+                onPlace(p)
+            }
+            .onEnded { _ in dragFrom = nil }
+    }
+
+    private var pinch: some Gesture {
+        MagnificationGesture()
+            .onChanged { z in
+                let start = pinchFrom ?? place.scale
+                if pinchFrom == nil { pinchFrom = place.scale }
+                let next = TextPlace.sized(start * z)
+                if next != place.scale {
+                    var p = place
+                    p.scale = next
+                    onPlace(p)
+                }
+            }
+            .onEnded { _ in pinchFrom = nil }
     }
 }
 

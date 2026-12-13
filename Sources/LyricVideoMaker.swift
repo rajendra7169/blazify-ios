@@ -138,12 +138,13 @@ enum LyricVideoMaker {
         if let done = ready(data, spec: spec) { return done }
         progress(.song, 0)
         let song = try await songFile(data.videoId)
+        let found = try? await beatsOf(data, song: song)
         progress(.song, 1)
         try Task.checkCancellation()
         let out = file(data, spec: spec)
         let picture = dir.appendingPathComponent(out.lastPathComponent + ".picture.mp4")
         try? FileManager.default.removeItem(at: picture)
-        try await encode(scene: LyricScenes.make(spec, data), seconds: data.seconds, to: picture,
+        try await encode(scene: LyricScenes.make(spec, data, beats: found ?? []), seconds: data.seconds, to: picture,
                          progress: { progress(.drawing, $0) }, preview: preview)
         try Task.checkCancellation()
         let part = dir.appendingPathComponent(out.lastPathComponent + ".part.mp4")
@@ -213,9 +214,49 @@ enum LyricVideoMaker {
 
     /// Everything that changes the picture or sound, hashed: the same key means the same video.
     private static func key(_ data: LyricVideoData, spec: LyricSpec) -> String {
-        var text = "4|\(spec.id)|\(outHeight)|\(data.videoId)|\(data.songStart)-\(data.songEnd)|\(data.title)|\(data.artist)|"
+        var text = "5|\(spec.id)|\(outHeight)|\(data.videoId)|\(data.songStart)-\(data.songEnd)|\(data.title)|\(data.artist)|"
         for line in data.lines { text += "\(line.text)@\(line.start);" }
         return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    // MARK: Beats
+
+    private static let lock = NSLock()
+    private static var beatCache: (key: String, beats: [LyricBeat])?
+
+    private static func clipKey(_ data: LyricVideoData) -> String {
+        "\(data.videoId)@\(data.songStart)-\(data.songEnd)"
+    }
+
+    /// The beats of this clip if its sound is in hand already, else none yet.
+    static func beats(_ data: LyricVideoData) -> [LyricBeat] {
+        let key = clipKey(data)
+        return lock.withLock { () -> [LyricBeat] in
+            guard let cached = beatCache, cached.key == key else { return [] }
+            return cached.beats
+        }
+    }
+
+    /// A scene drawn with whatever beats are known, for the previews.
+    static func scene(_ data: LyricVideoData, _ spec: LyricSpec) -> LyricScene {
+        LyricScenes.make(spec, data, beats: beats(data))
+    }
+
+    /// Gets the song's sound and finds its beats while the person is still choosing, so the
+    /// previews change photos on the beat and Make has the sound waiting.
+    @discardableResult
+    static func prepare(_ data: LyricVideoData) async throws -> [LyricBeat] {
+        try await beatsOf(data, song: try await songFile(data.videoId))
+    }
+
+    private static func beatsOf(_ data: LyricVideoData, song: URL) async throws -> [LyricBeat] {
+        let key = clipKey(data)
+        let cached = lock.withLock { beatCache }
+        if let cached, cached.key == key { return cached.beats }
+        let sound = try await LyricBeats.read(song, from: data.songStart, seconds: data.seconds)
+        let found = LyricBeats.find(sound.samples, rate: sound.rate)
+        lock.withLock { beatCache = (key, found) }
+        return found
     }
 
     // MARK: Sound

@@ -547,3 +547,8 @@
 "Focus" = "Focus";
 "Rise" = "Rise";
 "One word" = "One word";
+
+/* Lyrics as a video: moving the words */
+"Drag the words to move them. Pinch or use A− and A+ to resize." = "Drag the words to move them. Pinch or use A− and A+ to resize.";
+"Smaller words" = "Smaller words";
+"Bigger words" = "Bigger words";

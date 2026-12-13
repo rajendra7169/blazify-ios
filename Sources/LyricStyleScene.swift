@@ -56,50 +56,77 @@ final class PhotoSet {
     }
 }
 
-/// One video to make: a look, and for Your style its text animation and photos.
+/// Where Your style's words sit and how big: the middle of the lyric as a share of the
+/// frame's width and height, and its size against the style's own. The scene keeps it off
+/// the edges.
+struct TextPlace: Equatable {
+    var x: Double = 0.5
+    var y: Double = 0.583
+    var scale: Double = 1
+
+    static let minScale = 0.6
+    static let maxScale = 1.5
+
+    var key: String { String(format: "%.3f-%.3f-%.2f", x, y, scale) }
+
+    /// Sizes in steps of 0.05 between the smallest and biggest allowed, so each makes one video.
+    static func sized(_ x: Double) -> Double {
+        min(max((x * 20).rounded() / 20, minScale), maxScale)
+    }
+}
+
+/// One video to make: a look, and for Your style its text animation, photos and text place.
 struct LyricSpec: Equatable {
     let look: LyricVideoLook
     var style: LyricTextStyle = .karaoke
     var photos: PhotoSet = .none
+    var place = TextPlace()
 
     var id: String {
-        look == .custom ? "custom-\(style.rawValue)-\(photos.key)" : look.rawValue
+        look == .custom ? "custom-\(style.rawValue)-\(photos.key)-\(place.key)" : look.rawValue
     }
 
     static func == (a: LyricSpec, b: LyricSpec) -> Bool { a.id == b.id }
 }
 
-/// Where the middle of the lyric sits, and how wide it may run.
+/// Where the middle of the lyric sits unless moved, and how wide its lines may run.
 private let textY: CGFloat = 1120
 private let textW: CGFloat = 920
 
-/// When each picture starts and which photo it shows: a cut on every line, longer stretches
-/// split so every photo gets a turn and none stays longer than 4.5 s, the photos in turn.
-func lyricPhotoSchedule(_ lines: [VideoLine], seconds: Double, count: Int) -> (cuts: [Double], pick: [Int]) {
-    var b: [Double] = [0]
-    for l in lines {
-        let s = l.start - 0.02
-        if s - b[b.count - 1] >= 0.9, seconds - s >= 0.9 { b.append(s) }
+/// How close moved words may come to the sides, and to Blazify's mark and the song's name.
+private let sideGap: CGFloat = 70
+private let topGap: CGFloat = 210
+private let bottomGap: CGFloat = 340
+
+/// How long one photo takes to fade into the next, the beat landing near its end.
+private let fadeS = 0.32
+
+/// When each photo starts and which it is: about one photo per stretch of the clip (1.3 to
+/// 3.2 s each), every change on a beat when the song gives one, best a beat that is also a
+/// line's start, the photos taken in turn. One photo, or none, never changes.
+func lyricPhotoSchedule(_ lines: [VideoLine], seconds: Double, count: Int,
+                        beats: [LyricBeat] = []) -> (cuts: [Double], pick: [Int]) {
+    if count <= 1 { return ([0, seconds], [0]) }
+    let gap = min(max(seconds / Double(count), 1.3), 3.2)
+    let starts = lines.map(\.start)
+    var cuts: [Double] = [0]
+    while true {
+        let last = cuts[cuts.count - 1]
+        let lo = last + gap * 0.7
+        let hi = last + gap * 1.45
+        if lo >= seconds - 0.8 { break }
+        let want = last + gap
+        let inReach = beats.filter { $0.t >= lo && $0.t <= hi }
+        let onLine = inReach.filter { b in starts.contains { abs($0 - b.t) < 0.22 } }
+            .max { $0.strength < $1.strength }
+        let strong = inReach.max { ($0.strength - abs($0.t - want) * 0.35) < ($1.strength - abs($1.t - want) * 0.35) }
+        let line = starts.filter { $0 >= lo && $0 <= hi }.min { abs($0 - want) < abs($1 - want) }
+        let cut = onLine?.t ?? strong?.t ?? line ?? want
+        if cut >= seconds - 0.8 { break }
+        cuts.append(cut)
     }
-    b.append(seconds)
-    func longest() -> Int {
-        (0..<(b.count - 1)).max { b[$0 + 1] - b[$0] < b[$1 + 1] - b[$1] } ?? 0
-    }
-    func split(_ i: Int) { b.insert(b[i] + (b[i + 1] - b[i]) / 2, at: i + 1) }
-    while count > 1, b.count - 1 < count {
-        let i = longest()
-        if b[i + 1] - b[i] < 1.8 { break }
-        split(i)
-    }
-    if count > 0 {
-        while true {
-            let i = longest()
-            if b[i + 1] - b[i] <= 4.5 { break }
-            split(i)
-        }
-    }
-    let n = b.count - 1
-    return (b, (0..<n).map { count == 0 ? 0 : $0 % count })
+    cuts.append(seconds)
+    return (cuts, (0..<(cuts.count - 1)).map { $0 % count })
 }
 
 final class StyleLyricScene: LyricScene {
@@ -116,6 +143,9 @@ final class StyleLyricScene: LyricScene {
     private let mark: LyricMark
     private let font: UIFont
     private let lines: [Line]
+    private let beats: [LyricBeat]
+    /// Where the words sit; the live preview moves them without making the scene again.
+    var place: TextPlace
 
     /// One line, laid out once, with what its style bakes ahead.
     private final class Line {
@@ -125,20 +155,31 @@ final class StyleLyricScene: LyricScene {
         var soft: UIImage?
         var glow: UIImage?
         var words: [String]
+        /// The widest row's ink, so moved words keep clear of the sides.
+        let inkWidth: CGFloat
 
         init(_ line: VideoLine, words: [String], font: UIFont) {
             self.line = line
             self.words = words
             box = TextBox(words, font: font, width: textW, align: .center, spacing: 1.06, maxLines: 4)
+            var rows: [CGFloat: (CGFloat, CGFloat)] = [:]
+            for p in box.pieces {
+                let r = rows[p.rect.minY] ?? (p.rect.minX, p.rect.maxX)
+                rows[p.rect.minY] = (min(r.0, p.rect.minX), max(r.1, p.rect.maxX))
+            }
+            inkWidth = rows.values.map { $0.1 - $0.0 }.max() ?? 0
         }
     }
 
-    init(_ d: LyricVideoData, photos: [UIImage], style: LyricTextStyle) {
+    init(_ d: LyricVideoData, photos: [UIImage], style: LyricTextStyle,
+         beats: [LyricBeat] = [], place: TextPlace = TextPlace()) {
         self.d = d
         self.photos = photos
         self.style = style
+        self.beats = beats
+        self.place = place
         accent = StyleLyricScene.bright(d.color)
-        let plan = lyricPhotoSchedule(d.lines, seconds: d.seconds, count: photos.count)
+        let plan = lyricPhotoSchedule(d.lines, seconds: d.seconds, count: photos.count, beats: beats)
         cuts = plan.cuts
         pick = plan.pick
         coverArt = photos.isEmpty ? LV.rounded(d.cover, 460, 460, 28) : nil
@@ -146,7 +187,7 @@ final class StyleLyricScene: LyricScene {
         title = TextBox(text: d.title, font: VideoFonts.sans(40, .heavy), width: 700, maxLines: 1)
         artist = TextBox(text: d.artist, font: VideoFonts.sans(32, .medium), width: 700, maxLines: 1)
         mark = LyricMark(d.logoWhite, color: UIColor(white: 1, alpha: 0.92))
-        let f = StyleLyricScene.font(for: style)
+        let f = StyleLyricScene.font(for: style, size: min(max(place.scale, TextPlace.minScale), TextPlace.maxScale))
         font = f
         let upper = style == .pop || style == .oneWord
         lines = d.lines.map { l in
@@ -164,16 +205,40 @@ final class StyleLyricScene: LyricScene {
         }
     }
 
-    static func font(for style: LyricTextStyle) -> UIFont {
+    static func font(for style: LyricTextStyle, size k: Double = 1) -> UIFont {
+        let z = CGFloat(k)
         switch style {
-        case .karaoke: return VideoFonts.sans(86, .heavy)
-        case .pop: return VideoFonts.condensed(132)
-        case .typewriter: return VideoFonts.mono(80)
-        case .blur: return VideoFonts.serif(104)
-        case .rise: return VideoFonts.sans(90, .heavy)
-        case .neon: return VideoFonts.sans(90, .bold)
-        case .oneWord: return VideoFonts.condensed(230)
+        case .karaoke: return VideoFonts.sans(86 * z, .heavy)
+        case .pop: return VideoFonts.condensed(132 * z)
+        case .typewriter: return VideoFonts.mono(80 * z)
+        case .blur: return VideoFonts.serif(104 * z)
+        case .rise: return VideoFonts.sans(90 * z, .heavy)
+        case .neon: return VideoFonts.sans(90 * z, .bold)
+        case .oneWord: return VideoFonts.condensed(230 * z)
         }
+    }
+
+    /// Where the words' middle goes, as placed, kept clear of the sides.
+    private func centreX(_ w: CGFloat) -> CGFloat {
+        if w >= LV.W - sideGap * 2 { return LV.W / 2 }
+        return min(max(CGFloat(place.x) * LV.W, sideGap + w / 2), LV.W - sideGap - w / 2)
+    }
+
+    /// The same up and down, clear of Blazify's mark and the song's name.
+    private func centreY(_ h: CGFloat) -> CGFloat {
+        if h >= LV.H - topGap - bottomGap { return (topGap + LV.H - bottomGap) / 2 }
+        return min(max(CGFloat(place.y) * LV.H, topGap + h / 2), LV.H - bottomGap - h / 2)
+    }
+
+    /// When photo `k` starts fading in: the beat lands three quarters of the way through.
+    private func fadeStart(_ k: Int) -> Double { k == 0 ? 0 : cuts[k] - fadeS * 0.75 }
+
+    /// The picture swelling a touch on each strong beat: a soft rise, a slow fall.
+    private func pulse(_ t: Double) -> Double {
+        guard let beat = beats.last(where: { $0.t <= t }), beat.strength >= 0.45 else { return 0 }
+        let age = t - beat.t
+        let env = age < 0.06 ? (1 - cos(.pi * age / 0.06)) / 2 : exp(-(age - 0.06) / 0.24)
+        return 0.02 * beat.strength * env
     }
 
     /// The cover's colour made light and lively, so it reads on any photo.
@@ -210,9 +275,11 @@ final class StyleLyricScene: LyricScene {
         if photos.isEmpty { drawCover(c, t) } else { drawPhotos(c, t) }
         LV.fill(c, CGRect(x: 0, y: 0, width: LV.W, height: LV.H), UIColor(white: 0, alpha: 0.19))
         let space = CGColorSpaceCreateDeviceRGB()
+        // The shade behind the words follows them.
+        let by = min(max(CGFloat(place.y) * LV.H, topGap), LV.H - bottomGap)
         let band = CGGradient(colorsSpace: space, colors: [UIColor.clear.cgColor, UIColor(white: 0, alpha: 0.5).cgColor,
                                                            UIColor.clear.cgColor] as CFArray, locations: [0, 0.5, 1])!
-        c.drawLinearGradient(band, start: CGPoint(x: 0, y: textY - 560), end: CGPoint(x: 0, y: textY + 560), options: [])
+        c.drawLinearGradient(band, start: CGPoint(x: 0, y: by - 560), end: CGPoint(x: 0, y: by + 560), options: [])
         let head = CGGradient(colorsSpace: space, colors: [UIColor(white: 0, alpha: 0.5).cgColor, UIColor.clear.cgColor] as CFArray,
                               locations: [0, 1])!
         c.drawLinearGradient(head, start: .zero, end: CGPoint(x: 0, y: 340), options: [])
@@ -230,7 +297,9 @@ final class StyleLyricScene: LyricScene {
                 continue
             }
             let dy = (1 - LV.an(t, tin, 0.3)) * 30 - LV.an(t, tout, lyricOutS, LV.Ease.accel) * 30
-            let origin = CGPoint(x: (LV.W - textW) / 2, y: textY - l.box.height / 2 + CGFloat(dy))
+            let cx = centreX(l.inkWidth)
+            let cy = centreY(l.box.height)
+            let origin = CGPoint(x: cx - textW / 2, y: cy - l.box.height / 2 + CGFloat(dy))
             switch style {
             case .karaoke: karaoke(c, l, origin, t, a)
             case .pop: pop(c, l, origin, t, a)
@@ -254,32 +323,43 @@ final class StyleLyricScene: LyricScene {
 
     private func drawPhotos(_ c: CGContext, _ t: Double) {
         var i = 0
-        while i < cuts.count - 2, t >= cuts[i + 1] { i += 1 }
-        let start = cuts[i]
-        let u = LV.seg(t, start, cuts[i + 1])
-        let sine = (1 - cos(.pi * u)) / 2
-        var z: Double
-        var dx = 0.0, dy = 0.0
-        switch i % 4 {
-        case 0: z = LV.lerp(1.04, 1.14, sine)
-        case 1: z = 1.12; dx = LV.lerp(-1, 1, sine)
-        case 2: z = LV.lerp(1.14, 1.04, sine)
-        default: z = 1.12; dy = LV.lerp(1, -1, sine)
-        }
-        // A cut lands with a quick zoom settling back, and a flash.
-        if i > 0 { z *= 1 + 0.12 * (1 - LV.an(t, start, 0.4, LV.Ease.expo)) }
-        let w = LV.W * CGFloat(z), h = LV.H * CGFloat(z)
-        let sx = (w - LV.W) / 2, sy = (h - LV.H) / 2
-        photos[pick[i]].draw(in: CGRect(x: -sx + CGFloat(dx) * sx * 0.8, y: -sy + CGFloat(dy) * sy * 0.8,
-                                        width: w, height: h))
-        if i > 0 {
-            let f = 1 - LV.seg(t, start, start + 0.16)
-            if f > 0 { LV.fill(c, CGRect(x: 0, y: 0, width: LV.W, height: LV.H), UIColor(white: 1, alpha: f * 0.42)) }
+        while i < cuts.count - 2, t >= fadeStart(i + 1) { i += 1 }
+        let swell = 1 + pulse(t)
+        let fs = fadeStart(i)
+        if i > 0, t < fs + fadeS {
+            // The last photo keeps moving under the new one as it fades in.
+            drawPhoto(i - 1, t, 1, swell)
+            drawPhoto(i, t, (1 - cos(.pi * LV.seg(t, fs, fs + fadeS))) / 2, swell)
+        } else {
+            drawPhoto(i, t, 1, swell)
         }
     }
 
+    /// Photo `k` at `t`: a steady push in, pan, pull out or rise (no easing, so it never
+    /// stops and starts), settling in from a little closer as it arrives.
+    private func drawPhoto(_ k: Int, _ t: Double, _ alpha: Double, _ swell: Double) {
+        let from = fadeStart(k)
+        let to = k + 1 < cuts.count - 1 ? fadeStart(k + 1) + fadeS : cuts[cuts.count - 1]
+        let u = LV.clamp01((t - from) / max(to - from, 0.1))
+        var z: Double
+        var dx = 0.0, dy = 0.0
+        switch k % 4 {
+        case 0: z = 1.05 + 0.09 * u
+        case 1: z = 1.12; dx = -1 + 2 * u
+        case 2: z = 1.14 - 0.09 * u
+        default: z = 1.12; dy = 1 - 2 * u
+        }
+        if k > 0 { z *= 1 + 0.05 * (1 - LV.Ease.decel(LV.seg(t, from, from + fadeS + 0.3))) }
+        z *= swell
+        let w = LV.W * CGFloat(z), h = LV.H * CGFloat(z)
+        let sx = (w - LV.W) / 2, sy = (h - LV.H) / 2
+        photos[pick[k]].draw(in: CGRect(x: -sx + CGFloat(dx) * sx * 0.8, y: -sy + CGFloat(dy) * sy * 0.8,
+                                        width: w, height: h),
+                             blendMode: .normal, alpha: CGFloat(LV.clamp01(alpha)))
+    }
+
     private func drawCover(_ c: CGContext, _ t: Double) {
-        let z = CGFloat(1 + 0.08 * LV.seg(t, 0, d.seconds))
+        let z = CGFloat((1 + 0.08 * LV.seg(t, 0, d.seconds)) * (1 + pulse(t)))
         let bw = LV.W * z, bh = LV.H * z
         d.backdrop.draw(in: CGRect(x: (LV.W - bw) / 2, y: (LV.H - bh) / 2, width: bw, height: bh))
         guard let art = coverArt else { return }
@@ -419,17 +499,20 @@ final class StyleLyricScene: LyricScene {
         let s = CGFloat(LV.lerp(1.45, 1, p))
         let text = l.words[k]
         let width = max((text as NSString).size(withAttributes: [.font: font]).width, 1)
-        let size = min(max(230 * 940 / width, 60), 230)
+        let base = font.pointSize
+        let size = min(max(base * (LV.W - sideGap * 2) / width, 40), base)
         let f = VideoFonts.condensed(size)
         let attrs: [NSAttributedString.Key: Any] = [
             .font: f, .foregroundColor: UIColor(white: 1, alpha: CGFloat(LV.clamp01(a * p * 2))),
         ]
         let tw = (text as NSString).size(withAttributes: attrs).width
+        let cx = centreX(tw)
+        let cy = centreY(size * 1.1)
         c.saveGState()
-        c.translateBy(x: LV.W / 2, y: textY)
+        c.translateBy(x: cx, y: cy)
         c.scaleBy(x: s, y: s)
-        c.translateBy(x: -LV.W / 2, y: -textY)
-        (text as NSString).draw(at: CGPoint(x: (LV.W - tw) / 2, y: textY - f.lineHeight / 2), withAttributes: attrs)
+        c.translateBy(x: -cx, y: -cy)
+        (text as NSString).draw(at: CGPoint(x: cx - tw / 2, y: cy - f.lineHeight / 2), withAttributes: attrs)
         c.restoreGState()
     }
 }

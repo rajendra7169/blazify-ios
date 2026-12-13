@@ -460,12 +460,13 @@ protocol LyricScene: AnyObject {
 }
 
 enum LyricScenes {
-    static func make(_ spec: LyricSpec, _ d: LyricVideoData) -> LyricScene {
+    static func make(_ spec: LyricSpec, _ d: LyricVideoData, beats: [LyricBeat] = []) -> LyricScene {
         switch spec.look {
         case .cover: return CoverLyricScene(d)
         case .poster: return PosterLyricScene(d)
         case .paper: return PaperLyricScene(d)
-        case .custom: return StyleLyricScene(d, photos: spec.photos.images, style: spec.style)
+        case .custom: return StyleLyricScene(d, photos: spec.photos.images, style: spec.style,
+                                             beats: beats, place: spec.place)
         }
     }
 

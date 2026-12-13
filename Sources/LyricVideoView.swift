@@ -35,6 +35,9 @@ final class LyricVideoSession: ObservableObject {
     @Published var look: LyricVideoLook = .cover { didSet { scheduleAhead() } }
     @Published var style: LyricTextStyle = .karaoke { didSet { customChanged() } }
     @Published var photos: PhotoSet = .none { didSet { customChanged() } }
+    @Published var place = TextPlace() { didSet { customChanged() } }
+    /// True once the song's sound is in and its beats found: previews then change on the beat.
+    @Published var beatsReady = false
     @Published var addingPhotos = false
     @Published var withSound = true
     // Keyed by the video's id, so each style and set of photos has its own still and file.
@@ -46,7 +49,7 @@ final class LyricVideoSession: ObservableObject {
     init(request: LyricVideoRequest) { self.request = request }
 
     func specOf(_ l: LyricVideoLook) -> LyricSpec {
-        l == .custom ? LyricSpec(look: l, style: style, photos: photos) : LyricSpec(look: l)
+        l == .custom ? LyricSpec(look: l, style: style, photos: photos, place: place) : LyricSpec(look: l)
     }
 
     var spec: LyricSpec { specOf(look) }
@@ -65,24 +68,34 @@ final class LyricVideoSession: ObservableObject {
         previews.merge(stills) { _, new in new }
         for sp in specs where LyricVideoMaker.ready(d, spec: sp) != nil { made.insert(sp.id) }
         scheduleAhead()
+        // The song is fetched while the person chooses, so the preview already changes on the beat.
+        _ = try? await LyricVideoMaker.prepare(d)
+        for k in previews.keys where k.hasPrefix("custom") { previews[k] = nil }
+        beatsReady = true
+        customChanged()
     }
 
     nonisolated static func stills(_ d: LyricVideoData, _ specs: [LyricSpec]) async -> [String: UIImage] {
         let t = d.stillTime
         return await Task.detached(priority: .userInitiated) { () -> [String: UIImage] in
             var out: [String: UIImage] = [:]
-            for sp in specs { out[sp.id] = LyricScenes.still(LyricScenes.make(sp, d), t, height: 432) }
+            for sp in specs { out[sp.id] = LyricScenes.still(LyricVideoMaker.scene(d, sp), t, height: 432) }
             return out
         }.value
     }
 
     /// Your style's still follows its text animation and photos.
+    private var stillTask: Task<Void, Never>?
+
     private func customChanged() {
         guard let d = data else { return }
         let sp = specOf(.custom)
         if look == .custom { scheduleAhead() }
         guard previews[sp.id] == nil else { return }
-        Task {
+        stillTask?.cancel()
+        stillTask = Task {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
             let still = await LyricVideoSession.stills(d, [sp])
             previews.merge(still) { _, new in new }
             if LyricVideoMaker.ready(d, spec: sp) != nil { made.insert(sp.id) }

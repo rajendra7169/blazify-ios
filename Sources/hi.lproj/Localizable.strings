@@ -547,3 +547,8 @@
 "Focus" = "फ़ोकस";
 "Rise" = "उभार";
 "One word" = "एक शब्द";
+
+/* Lyrics as a video: moving the words */
+"Drag the words to move them. Pinch or use A− and A+ to resize." = "शब्दों को खींचकर खिसकाएँ। आकार बदलने के लिए पिंच करें या A− और A+ दबाएँ।";
+"Smaller words" = "छोटे शब्द";
+"Bigger words" = "बड़े शब्द";
