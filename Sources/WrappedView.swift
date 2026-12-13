@@ -21,7 +21,13 @@ struct WrappedView: View {
     /// Whether the app's own music was playing when Wrapped opened, to start it again after.
     @State private var resumeMain = false
 
-    private var pages: [WrappedPageKind] { WrappedPageKind.allCases }
+    private var pages: [WrappedPageKind] {
+        // A year of songs without albums skips the three album pages instead of showing 0 albums
+        // and "No data available" twice.
+        let noAlbums = store.isDataReady && store.stats.totalAlbums == 0
+        let albumPages: Set<WrappedPageKind> = [.totalAlbums, .topAlbum, .top5Albums]
+        return WrappedPageKind.allCases.filter { !(noAlbums && albumPages.contains($0)) }
+    }
 
     var body: some View {
         let palette = WrappedPalette.of(dark: appPalette.dark)
