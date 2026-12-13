@@ -129,22 +129,18 @@ struct LyricClip: Equatable {
         return LyricClip(start: start, end: end, lines: shown)
     }
 
-    /// Plain lyrics (most Nepali and Hindi songs have only these) carry no times, so their lines
-    /// are spread evenly over the song, from just after the intro to just before the end. The
-    /// words then follow the song roughly rather than to the beat, and the person can move the
-    /// part until they match. Nil for a song too short or with too few lines to spread.
-    static func estimated(_ lines: [LyricLine], duration: Double) -> [LyricLine]? {
-        guard duration >= 30 else { return nil }
-        let count = lines.filter { usable($0) }.count
-        guard count >= 4 else { return nil }
-        let from = duration * 0.08
-        let step = duration * 0.84 / Double(count)
-        var k = 0
-        return lines.map { line in
-            // A line with no words takes the time of the next sung one, so times never go back.
-            let time = from + step * Double(k)
-            if usable(line) { k += 1 }
-            return LyricLine(time: time, text: line.text)
+    /// Plain lyrics (most Nepali and Hindi songs have only these) carry no times, so each line
+    /// is spread over the sung part of the song (past a ~10% intro, capped at 12 s, and before a
+    /// ~7% outro), a little after the estimate so a line never shows before it is sung. The words
+    /// follow the song roughly rather than to the beat, and the person can move the part until
+    /// they match. Nil for a song too short or with too few lines to spread.
+    static func estimated(_ lines: [LyricLine], duration: Double, lag: Double = 0.9) -> [LyricLine]? {
+        guard duration >= 30, lines.filter({ usable($0) }).count >= 4 else { return nil }
+        let intro = min(duration * 0.10, 12)
+        let outro = duration * 0.07
+        let span = max(duration - intro - outro, 1)
+        return lines.enumerated().map { i, line in
+            LyricLine(time: intro + lag + span * Double(i) / Double(lines.count), text: line.text)
         }
     }
 
