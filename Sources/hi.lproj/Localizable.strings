@@ -398,3 +398,7 @@
 "Back" = "वापस";
 "Show Wrapped card" = "Wrapped कार्ड दिखाएँ";
 "Show the Wrapped card on the home screen" = "होम स्क्रीन पर Wrapped कार्ड दिखाएँ";
+
+/* Wrapped: mute button */
+"Mute" = "म्यूट करें";
+"Unmute" = "अनम्यूट करें";

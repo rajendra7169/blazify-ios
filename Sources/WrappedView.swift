@@ -122,7 +122,7 @@ struct WrappedView: View {
                     .foregroundStyle(palette.text)
                     .frame(width: 48, height: 48)
             }
-            .accessibilityLabel(Text(verbatim: "Mute"))
+            .accessibilityLabel(Text(audio.isMuted ? "Unmute" : "Mute"))
         }
         .padding(.horizontal, 4)
         .frame(height: 56)

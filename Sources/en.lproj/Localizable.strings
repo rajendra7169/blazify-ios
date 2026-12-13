@@ -398,3 +398,51 @@
 "Back" = "Back";
 "Show Wrapped card" = "Show Wrapped card";
 "Show the Wrapped card on the home screen" = "Show the Wrapped card on the home screen";
+
+/* Wrapped: the minutes lines */
+"I really hope you are not disappointed..." = "I really hope you are not disappointed...";
+"That's **%lld minutes**. Just warming up?" = "That's **%lld minutes**. Just warming up?";
+"Testing the waters, are we?" = "Testing the waters, are we?";
+"**%lld minutes** is a quick dip in the musical ocean." = "**%lld minutes** is a quick dip in the musical ocean.";
+"Busy schedule this year?" = "Busy schedule this year?";
+"**%lld minutes** is short, sweet, and to the point." = "**%lld minutes** is short, sweet, and to the point.";
+"Silence is golden, they say..." = "Silence is golden, they say...";
+"But you preferred **%lld minutes** of noise." = "But you preferred **%lld minutes** of noise.";
+"It seems like you found Blazify recently..." = "It seems like you found Blazify recently...";
+"And you dedicated **%lld minutes** to the tunes." = "And you dedicated **%lld minutes** to the tunes.";
+"You have a life outside of music." = "You have a life outside of music.";
+"**%lld minutes** is a healthy balance. We respect that." = "**%lld minutes** is a healthy balance. We respect that.";
+"Not too quiet, not too loud." = "Not too quiet, not too loud.";
+"Just the right amount of vibes for **%lld minutes**." = "Just the right amount of vibes for **%lld minutes**.";
+"A casual stop on your journey." = "A casual stop on your journey.";
+"Thanks for dropping by for **%lld minutes**." = "Thanks for dropping by for **%lld minutes**.";
+"Music is definitely your thing." = "Music is definitely your thing.";
+"**%lld minutes** is a solid soundtrack for your year." = "**%lld minutes** is a solid soundtrack for your year.";
+"We saw you here quite a bit." = "We saw you here quite a bit.";
+"Always setting the mood for **%lld minutes**." = "Always setting the mood for **%lld minutes**.";
+"Your commute must be fun." = "Your commute must be fun.";
+"**%lld minutes** of melodies." = "**%lld minutes** of melodies.";
+"Consistent. Reliable. Rhythmic." = "Consistent. Reliable. Rhythmic.";
+"You know what you like, for **%lld minutes**." = "You know what you like, for **%lld minutes**.";
+"Do you ever take your headphones off?" = "Do you ever take your headphones off?";
+"**%lld minutes** suggests music is your oxygen." = "**%lld minutes** suggests music is your oxygen.";
+"Your battery is begging for mercy." = "Your battery is begging for mercy.";
+"But your ears absolutely love those **%lld minutes**." = "But your ears absolutely love those **%lld minutes**.";
+"Main Character Energy detected." = "Main Character Energy detected.";
+"Your life was a movie for **%lld minutes**." = "Your life was a movie for **%lld minutes**.";
+"Walking, working, sleeping..." = "Walking, working, sleeping...";
+"There was always a song playing during those **%lld minutes**." = "There was always a song playing during those **%lld minutes**.";
+"Are you... okay?" = "Are you... okay?";
+"You literally lived here for **%lld minutes**." = "You literally lived here for **%lld minutes**.";
+"We are worried about your eardrums." = "We are worried about your eardrums.";
+"Top 1%% behavior. **%lld minutes** is legendary." = "Top 1%% behavior. **%lld minutes** is legendary.";
+"Silence scares you, doesn't it?" = "Silence scares you, doesn't it?";
+"A wall of sound, all year long, for **%lld minutes**." = "A wall of sound, all year long, for **%lld minutes**.";
+"Certified Stress Tester." = "Certified Stress Tester.";
+"You made those extractors work overtime for **%lld minutes**." = "You made those extractors work overtime for **%lld minutes**.";
+"Looks like we lost count!" = "Looks like we lost count!";
+"But you definitely listened to **%lld minutes** of music." = "But you definitely listened to **%lld minutes** of music.";
+
+/* Wrapped: mute button */
+"Mute" = "Mute";
+"Unmute" = "Unmute";

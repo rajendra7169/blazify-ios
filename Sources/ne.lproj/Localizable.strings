@@ -398,3 +398,51 @@
 "Back" = "पछाडि";
 "Show Wrapped card" = "Wrapped कार्ड देखाउनुहोस्";
 "Show the Wrapped card on the home screen" = "होम स्क्रिनमा Wrapped कार्ड देखाउनुहोस्";
+
+/* Wrapped: the minutes lines */
+"I really hope you are not disappointed..." = "आशा छ, तपाईं निराश हुनुहुन्न...";
+"That's **%lld minutes**. Just warming up?" = "अर्थात् **%lld मिनेट**। भर्खर वार्म-अप हुँदै?";
+"Testing the waters, are we?" = "पानी नाप्दै हुनुहुन्छ, होइन?";
+"**%lld minutes** is a quick dip in the musical ocean." = "**%lld मिनेट** भनेको सङ्गीतको समुद्रमा एउटा सानो डुबुल्की हो।";
+"Busy schedule this year?" = "यो वर्ष निकै व्यस्त हुनुहुन्थ्यो?";
+"**%lld minutes** is short, sweet, and to the point." = "**%lld मिनेट**: छोटो, मीठो र सीधा।";
+"Silence is golden, they say..." = "भन्छन्, मौनता सुन हो...";
+"But you preferred **%lld minutes** of noise." = "तर तपाईंले **%lld मिनेट** को आवाज रोज्नुभयो।";
+"It seems like you found Blazify recently..." = "लाग्छ, तपाईंले भर्खरै Blazify भेट्नुभयो...";
+"And you dedicated **%lld minutes** to the tunes." = "र **%lld मिनेट** धुनहरूलाई दिनुभयो।";
+"You have a life outside of music." = "सङ्गीतबाहेक पनि तपाईंको आफ्नै जीवन छ।";
+"**%lld minutes** is a healthy balance. We respect that." = "**%lld मिनेट** राम्रो सन्तुलन हो। हामी यसको कदर गर्छौँ।";
+"Not too quiet, not too loud." = "न धेरै सुस्त, न धेरै चर्को।";
+"Just the right amount of vibes for **%lld minutes**." = "**%lld मिनेट** सम्म ठ्याक्कै मिलेको माहोल।";
+"A casual stop on your journey." = "यात्रामा एउटा सानो बिसौनी।";
+"Thanks for dropping by for **%lld minutes**." = "**%lld मिनेट** का लागि आउनुभएकोमा धन्यवाद।";
+"Music is definitely your thing." = "सङ्गीत पक्कै तपाईंको कुरा हो।";
+"**%lld minutes** is a solid soundtrack for your year." = "**%lld मिनेट**, तपाईंको वर्षको दमदार साउन्डट्र्याक।";
+"We saw you here quite a bit." = "तपाईं यहाँ धेरैपटक देखिनुभयो।";
+"Always setting the mood for **%lld minutes**." = "**%lld मिनेट** सम्म सधैँ माहोल बनाउँदै।";
+"Your commute must be fun." = "तपाईंको दैनिक यात्रा रमाइलो हुँदो हो।";
+"**%lld minutes** of melodies." = "**%lld मिनेट** का धुनहरू।";
+"Consistent. Reliable. Rhythmic." = "निरन्तर। भरपर्दो। लयबद्ध।";
+"You know what you like, for **%lld minutes**." = "तपाईंलाई थाहा छ तपाईंलाई के मन पर्छ, पूरा **%lld मिनेट**।";
+"Do you ever take your headphones off?" = "तपाईं कहिल्यै हेडफोन फुकाल्नुहुन्छ?";
+"**%lld minutes** suggests music is your oxygen." = "**%lld मिनेट** ले भन्छ, सङ्गीत नै तपाईंको सास हो।";
+"Your battery is begging for mercy." = "तपाईंको ब्याट्री दयाको भिख माग्दैछ।";
+"But your ears absolutely love those **%lld minutes**." = "तर तपाईंका कानलाई ती **%lld मिनेट** साह्रै मन परे।";
+"Main Character Energy detected." = "मेन क्यारेक्टर एनर्जी भेटियो।";
+"Your life was a movie for **%lld minutes**." = "**%lld मिनेट** सम्म तपाईंको जीवन एउटा फिल्म थियो।";
+"Walking, working, sleeping..." = "हिँड्दा, काम गर्दा, सुत्दा...";
+"There was always a song playing during those **%lld minutes**." = "ती **%lld मिनेट** मा सधैँ कुनै गीत बजिरहेको थियो।";
+"Are you... okay?" = "तपाईं... ठिकै त हुनुहुन्छ?";
+"You literally lived here for **%lld minutes**." = "तपाईं त साँच्चै **%lld मिनेट** यहीँ बस्नुभयो।";
+"We are worried about your eardrums." = "हामीलाई तपाईंका कानको चिन्ता लाग्यो।";
+"Top 1%% behavior. **%lld minutes** is legendary." = "शीर्ष 1%% वाला अन्दाज। **%lld मिनेट** भनेको लेजेन्ड हो।";
+"Silence scares you, doesn't it?" = "मौनतासँग डर लाग्छ, होइन?";
+"A wall of sound, all year long, for **%lld minutes**." = "वर्षभरि आवाजको पर्खाल, **%lld मिनेट** सम्म।";
+"Certified Stress Tester." = "सर्टिफाइड स्ट्रेस टेस्टर।";
+"You made those extractors work overtime for **%lld minutes**." = "तपाईंले **%lld मिनेट** सम्म हाम्रो सर्भरलाई ओभरटाइम गराउनुभयो।";
+"Looks like we lost count!" = "लाग्छ, हामीले गन्ती बिर्सियौँ!";
+"But you definitely listened to **%lld minutes** of music." = "तर तपाईंले पक्कै **%lld मिनेट** सङ्गीत सुन्नुभयो।";
+
+/* Wrapped: mute button */
+"Mute" = "म्युट गर्नुहोस्";
+"Unmute" = "अनम्युट गर्नुहोस्";

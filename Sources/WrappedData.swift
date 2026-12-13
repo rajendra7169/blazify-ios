@@ -34,44 +34,51 @@ enum WrappedYear {
 }
 
 /// The line before the minutes are counted and the one after them, picked for how much was played.
+/// Both are looked up in the app's strings, so they follow the app language; the reveal takes the
+/// minutes as its %lld and shows the part between ** in bold amber.
 struct WrappedMessage: Equatable {
     let range: ClosedRange<Int>
-    let tease: String
-    let reveal: String
+    let teaseKey: String
+    let revealKey: String
+
+    var tease: String { Bundle.main.localizedString(forKey: teaseKey, value: nil, table: nil) }
+
+    func reveal(minutes: Int) -> String {
+        String(format: Bundle.main.localizedString(forKey: revealKey, value: nil, table: nil), minutes)
+    }
 
     static let all: [WrappedMessage] = [
-        WrappedMessage(range: 0...999, tease: "I really hope you are not dissapointed...", reveal: "That's **%d minutes**. Just warming up?"),
-        WrappedMessage(range: 0...999, tease: "Testing the waters, are we?", reveal: "**%d minutes** is a quick dip in the musical ocean."),
-        WrappedMessage(range: 0...999, tease: "Busy schedule this year?", reveal: "**%d minutes** is short, sweet, and to the point."),
-        WrappedMessage(range: 0...999, tease: "Silence is golden, they say...", reveal: "But you preferred **%d minutes** of noise."),
+        WrappedMessage(range: 0...999, teaseKey: "I really hope you are not disappointed...", revealKey: "That's **%lld minutes**. Just warming up?"),
+        WrappedMessage(range: 0...999, teaseKey: "Testing the waters, are we?", revealKey: "**%lld minutes** is a quick dip in the musical ocean."),
+        WrappedMessage(range: 0...999, teaseKey: "Busy schedule this year?", revealKey: "**%lld minutes** is short, sweet, and to the point."),
+        WrappedMessage(range: 0...999, teaseKey: "Silence is golden, they say...", revealKey: "But you preferred **%lld minutes** of noise."),
 
-        WrappedMessage(range: 1000...4999, tease: "It seems like you found Blazify recently...", reveal: "And you dedicated **%d minutes** to the tunes."),
-        WrappedMessage(range: 1000...4999, tease: "You have a life outside of music.", reveal: "**%d minutes** is a healthy balance. We respect that."),
-        WrappedMessage(range: 1000...4999, tease: "Not too quiet, not too loud.", reveal: "Just the right amount of vibes for **%d minutes**."),
-        WrappedMessage(range: 1000...4999, tease: "A casual stop on your journey.", reveal: "Thanks for dropping by for **%d minutes**."),
+        WrappedMessage(range: 1000...4999, teaseKey: "It seems like you found Blazify recently...", revealKey: "And you dedicated **%lld minutes** to the tunes."),
+        WrappedMessage(range: 1000...4999, teaseKey: "You have a life outside of music.", revealKey: "**%lld minutes** is a healthy balance. We respect that."),
+        WrappedMessage(range: 1000...4999, teaseKey: "Not too quiet, not too loud.", revealKey: "Just the right amount of vibes for **%lld minutes**."),
+        WrappedMessage(range: 1000...4999, teaseKey: "A casual stop on your journey.", revealKey: "Thanks for dropping by for **%lld minutes**."),
 
-        WrappedMessage(range: 5000...14999, tease: "Music is definitely your thing.", reveal: "**%d minutes** is a solid soundtrack for your year."),
-        WrappedMessage(range: 5000...14999, tease: "We saw you here quite a bit.", reveal: "Always setting the mood for **%d minutes**."),
-        WrappedMessage(range: 5000...14999, tease: "Your commute must be fun.", reveal: "**%d minutes** of melodies."),
-        WrappedMessage(range: 5000...14999, tease: "Consistent. Reliable. Rhythmic.", reveal: "You know what you like, for **%d minutes**."),
+        WrappedMessage(range: 5000...14999, teaseKey: "Music is definitely your thing.", revealKey: "**%lld minutes** is a solid soundtrack for your year."),
+        WrappedMessage(range: 5000...14999, teaseKey: "We saw you here quite a bit.", revealKey: "Always setting the mood for **%lld minutes**."),
+        WrappedMessage(range: 5000...14999, teaseKey: "Your commute must be fun.", revealKey: "**%lld minutes** of melodies."),
+        WrappedMessage(range: 5000...14999, teaseKey: "Consistent. Reliable. Rhythmic.", revealKey: "You know what you like, for **%lld minutes**."),
 
-        WrappedMessage(range: 15000...39999, tease: "Do you ever take your headphones off?", reveal: "**%d minutes** suggests music is your oxygen."),
-        WrappedMessage(range: 15000...39999, tease: "Your battery is begging for mercy.", reveal: "But your ears absolutely love those **%d minutes**."),
-        WrappedMessage(range: 15000...39999, tease: "Main Character Energy detected.", reveal: "Your life was a movie for **%d minutes**."),
-        WrappedMessage(range: 15000...39999, tease: "Walking, working, sleeping...", reveal: "There was always a song playing during those **%d minutes**."),
+        WrappedMessage(range: 15000...39999, teaseKey: "Do you ever take your headphones off?", revealKey: "**%lld minutes** suggests music is your oxygen."),
+        WrappedMessage(range: 15000...39999, teaseKey: "Your battery is begging for mercy.", revealKey: "But your ears absolutely love those **%lld minutes**."),
+        WrappedMessage(range: 15000...39999, teaseKey: "Main Character Energy detected.", revealKey: "Your life was a movie for **%lld minutes**."),
+        WrappedMessage(range: 15000...39999, teaseKey: "Walking, working, sleeping...", revealKey: "There was always a song playing during those **%lld minutes**."),
 
-        WrappedMessage(range: 40000...Int.max, tease: "Are you... okay?", reveal: "You literally lived here for **%d minutes**."),
-        WrappedMessage(range: 40000...Int.max, tease: "We are worried about your eardrums.", reveal: "Top 1% behavior. **%d minutes** is legendary."),
-        WrappedMessage(range: 40000...Int.max, tease: "Silence scares you, doesn't it?", reveal: "A wall of sound, all year long, for **%d minutes**."),
-        WrappedMessage(range: 40000...Int.max, tease: "Certified Stress Tester.", reveal: "You made those extractors work overtime for **%d minutes**."),
+        WrappedMessage(range: 40000...Int.max, teaseKey: "Are you... okay?", revealKey: "You literally lived here for **%lld minutes**."),
+        WrappedMessage(range: 40000...Int.max, teaseKey: "We are worried about your eardrums.", revealKey: "Top 1%% behavior. **%lld minutes** is legendary."),
+        WrappedMessage(range: 40000...Int.max, teaseKey: "Silence scares you, doesn't it?", revealKey: "A wall of sound, all year long, for **%lld minutes**."),
+        WrappedMessage(range: 40000...Int.max, teaseKey: "Certified Stress Tester.", revealKey: "You made those extractors work overtime for **%lld minutes**."),
     ]
 
+    static let fallback = WrappedMessage(range: 0...Int.max, teaseKey: "Looks like we lost count!",
+                                         revealKey: "But you definitely listened to **%lld minutes** of music.")
+
     static func pick(minutes: Int) -> WrappedMessage {
-        let chosen = all.filter { $0.range.contains(minutes) }.randomElement()
-            ?? WrappedMessage(range: 0...Int.max, tease: "Looks like we lost count!",
-                              reveal: "But you definitely listened to **%d minutes** of music.")
-        return WrappedMessage(range: chosen.range, tease: chosen.tease,
-                              reveal: chosen.reveal.replacingOccurrences(of: "%d", with: "\(minutes)"))
+        all.filter { $0.range.contains(minutes) }.randomElement() ?? fallback
     }
 }
 

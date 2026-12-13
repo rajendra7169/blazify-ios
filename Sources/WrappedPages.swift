@@ -96,7 +96,7 @@ struct WrappedMinutesPage: View {
             WrappedFormattedText(text: message?.tease ?? "", size: 22, color: palette.text,
                                  accent: palette.accent, weight: .semibold)
         } below: {
-            WrappedFormattedText(text: message?.reveal ?? "", size: 17, color: palette.soft,
+            WrappedFormattedText(text: message?.reveal(minutes: totalMinutes) ?? "", size: 17, color: palette.soft,
                                  accent: palette.accent, weight: .regular)
         }
     }
