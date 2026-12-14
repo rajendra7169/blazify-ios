@@ -17,9 +17,11 @@ final class AudioCache: ObservableObject {
     }
 
  /// Cap in MB, matching the MaxSongCacheSize: -1 is unlimited,
-    /// 0 disables, anything else is a megabyte figure. Default 512.
+    /// 0 disables, anything else is a megabyte figure. Default 1024, as on
+    /// Android: 512 kept only about 120 songs with their covers, so a few days
+    /// of listening pushed out the oldest. A size the listener chose is kept.
     var limitMB: Int {
-        guard UserDefaults.standard.object(forKey: "songCacheLimitMB") != nil else { return 512 }
+        guard UserDefaults.standard.object(forKey: "songCacheLimitMB") != nil else { return 1024 }
         return UserDefaults.standard.integer(forKey: "songCacheLimitMB")
     }
 
