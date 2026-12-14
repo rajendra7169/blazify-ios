@@ -109,7 +109,7 @@ struct StorageSettingsView: View {
                 limitPicker(values: songValues, selected: songLimitMB) { mb in
                     songLimitMB = mb
                     UserDefaults.standard.set(mb, forKey: "songCacheLimitMB")
-                    cache.refreshSize()
+                    cache.enforceLimit()
                 }
                 clearButton("Clear song cache") { confirmClearCache = true }
             } else {
