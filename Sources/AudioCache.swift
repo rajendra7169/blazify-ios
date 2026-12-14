@@ -46,12 +46,53 @@ final class AudioCache: ObservableObject {
     private var inFlight: Set<String> = []
 
     private init() {
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        dir = caches.appendingPathComponent("AudioCache", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        dir = Self.home()
         metaURL = dir.appendingPathComponent("cache.json")
         load()
         refreshSize()
+    }
+
+    /// Where the songs live: Application Support, kept out of backups.
+    ///
+    /// They used to be in Library/Caches, which iOS empties on its own whenever
+    /// the phone runs low on space — every song and the list of them at once,
+    /// which is how a whole cache vanished overnight. Application Support is
+    /// only ever emptied by the app itself, so the size cap is the one thing
+    /// that lets a song go. It is still a cache, and can be large, so it stays
+    /// out of iCloud and computer backups.
+    private static func home() -> URL {
+        let fm = FileManager.default
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var home = support.appendingPathComponent("AudioCache", isDirectory: true)
+        try? fm.createDirectory(at: home, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? home.setResourceValues(values)
+        moveOldCache(into: home)
+        return home
+    }
+
+    /// Once, after the update: the songs already kept in Library/Caches move
+    /// across instead of being fetched again. A move on the same disk is only
+    /// a rename. A file that will not move is left where it was, and the old
+    /// folder goes only once it is empty.
+    private static func moveOldCache(into home: URL) {
+        let fm = FileManager.default
+        let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let old = caches.appendingPathComponent("AudioCache", isDirectory: true)
+        guard let files = try? fm.contentsOfDirectory(at: old, includingPropertiesForKeys: nil) else { return }
+        for file in files {
+            let dest = home.appendingPathComponent(file.lastPathComponent)
+            if fm.fileExists(atPath: dest.path) {
+                // Already moved by an earlier launch that was cut short.
+                try? fm.removeItem(at: file)
+            } else {
+                try? fm.moveItem(at: file, to: dest)
+            }
+        }
+        if (try? fm.contentsOfDirectory(atPath: old.path))?.isEmpty ?? false {
+            try? fm.removeItem(at: old)
+        }
     }
 
     // MARK: Lookup
@@ -267,7 +308,7 @@ final class AudioCache: ObservableObject {
               let meta = try? JSONDecoder().decode(Meta.self, from: data) else { return }
         lastUsed = meta.lastUsed
         lengths = meta.lengths ?? [:]
-        // Only keep entries whose file actually survived the system's cache purge.
+        // Only keep entries whose file is still there.
         tracks = meta.tracks.filter { isCached($0.videoId) }
     }
 }
