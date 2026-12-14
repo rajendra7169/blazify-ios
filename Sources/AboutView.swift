@@ -135,6 +135,8 @@ struct AboutView: View {
                 .lineSpacing(5)
                 .foregroundStyle(palette.onSurfaceVariant)
 
+            DeveloperAppsView()
+
             Button { showCoffee = true } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "cup.and.saucer.fill")
