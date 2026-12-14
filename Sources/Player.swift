@@ -706,13 +706,28 @@ final class Player: ObservableObject {
         if !page.tracks.isEmpty { return page }
         // Says why a song ended up playing alone, with nothing to skip to.
         VideoArtLog.note("queue request for \(track.videoId) (radio) came back with no songs: trying its related songs")
+        // The Related page also lists "Other performances": remixes, covers and
+        // live clips of this same song, which would play it again and again.
+        let core = Self.titleCore(track.title)
         let related = await YouTube.related(videoId: track.videoId)
             .flatMap(\.items)
             .filter { $0.browseId == nil }
             .map(\.asTrack)
             .filter { !$0.videoId.isEmpty && $0.videoId != track.videoId }
+            .filter { core.count < 4 || !Self.titleCore($0.title).contains(core) }
         if related.isEmpty { VideoArtLog.note("queue request for \(track.videoId) (related) came back with no songs") }
         return YouTube.RadioPage(tracks: related, continuation: nil, seed: nil)
+    }
+
+    /// A title without what versions add to it — "(Remix)", "[Live]",
+    /// "- Slowed", "| Indian Idol", "ft. …" — to tell another take of the same
+    /// song.
+    private static func titleCore(_ title: String) -> String {
+        var core = title.lowercased()
+        for mark in [" (", " [", " - ", " | ", " ft.", " feat"] {
+            if let cut = core.range(of: mark) { core = String(core[..<cut.lowerBound]) }
+        }
+        return core.trimmingCharacters(in: .whitespaces)
     }
 
     /// Advance if there's somewhere to go. Returns false at the end of the
@@ -1404,24 +1419,62 @@ final class Player: ObservableObject {
     /// The queue becomes this song and then its neighbours, rather than being
     /// appended to — "start radio" on a song in the middle of an album means
     /// leave the album behind, not play the rest of it first.
+    ///
+    /// The neighbours are the song's own radio (RDAMVM), as a tap in Search
+    /// gives, and its later pages carry the queue on. It used to be the song's
+    /// Related page, where a handful of the next songs were remixes, covers and
+    /// talent-show clips of the very song that had just played.
     func startRadio(from track: Track) {
         // An imported file has no catalogue id, so there is no radio to build
         // from it — asking would only spin the loading state on a doomed call.
         guard !LocalMusic.isLocal(track.videoId), !track.videoId.isEmpty else { return }
+        // Set before the song starts: the carry-on, asked as it loads, waits for
+        // this radio instead of asking for the same one.
+        queueLoading = true
         play([track], startAt: 0)
         let token = QueueTap.current
         Task { @MainActor in
-            let shelves = await YouTube.related(videoId: track.videoId)
+            defer { self.queueLoading = false }
+            let page = await self.radioFirstPage(for: track)
             guard !self.isLateAnswer(token, for: track.videoId) else { return }
-            let fresh = shelves
-                .flatMap(\.items)
-                .filter { $0.browseId == nil }
-                .map(\.asTrack)
-                .filter { !$0.videoId.isEmpty && $0.videoId != track.videoId }
-            guard !fresh.isEmpty, self.current?.videoId == track.videoId else { return }
-            self.queue.append(contentsOf: fresh)
+            guard !page.tracks.isEmpty, self.current?.videoId == track.videoId else { return }
+            self.adoptRadio(seed: track, continuation: page.continuation)
+            let add = self.radioSongsToAdd(page.tracks, seed: track, refill: false)
+            VideoArtLog.note("start radio \(track.videoId): \(page.tracks.count) found, \(add.count) added")
+            guard !add.isEmpty else { return }
+            self.queue.append(contentsOf: add)
             self.originalQueue = self.queue
             self.saveQueue()
+        }
+    }
+
+    /// Siri and the widget: a song known only by its id plays with its radio
+    /// behind it. The one request names the song too, so its title and cover
+    /// come back with the radio.
+    func playRadio(videoId: String, openPlayer: Bool) {
+        guard !videoId.isEmpty, !LocalMusic.isLocal(videoId) else { return }
+        Task { @MainActor in
+            let page = await YouTube.radioPage(playlistId: "RDAMVM" + videoId, videoId: videoId)
+            let track = page.seed ?? Track(videoId: videoId, title: "Song",
+                                           artist: "", thumbnail: "", duration: 0)
+            // The radio is already in hand: the carry-on, asked as the song
+            // loads, must not fetch it a second time.
+            self.queueLoading = true
+            self.play([track], startAt: 0)
+            self.queueLoading = false
+            if openPlayer { self.openFullPlayer() }
+            let add = self.radioSongsToAdd(page.tracks, seed: track, refill: false)
+            guard !add.isEmpty else {
+                // Nothing came with it: the carry-on starts this song's radio,
+                // with the Related page as its fallback, before the song ends.
+                self.maybeContinueWithSimilar()
+                return
+            }
+            self.adoptRadio(seed: track, continuation: page.continuation)
+            self.queue.append(contentsOf: add)
+            self.originalQueue = self.queue
+            self.saveQueue()
+            self.prefetchNext()
         }
     }
 

@@ -115,22 +115,9 @@ struct RootView: View {
         case .recognise:
             showRecognition = true
         case .play(let videoId):
-            // Siri already resolved the song, so this is a direct play. The
-            // related feed just supplies the title and artwork, and a queue to
-            // carry on with once it ends.
-            Task { @MainActor in
-                let related = await YouTube.related(videoId: videoId)
-                    .flatMap(\.items)
-                    .filter { $0.browseId == nil }
-                    .map(\.asTrack)
-                let named = related.first { $0.videoId == videoId }
-                let track = named ?? Track(videoId: videoId, title: "Song",
-                                           artist: "", thumbnail: "", duration: 0)
-                var queue = [track]
-                queue += related.filter { $0.videoId != videoId }
-                player.play(queue, startAt: 0)
-                player.openFullPlayer()
-            }
+            // Siri already resolved the song, so this is a direct play, with the
+            // song's own radio behind it (it also brings the title and artwork).
+            player.playRadio(videoId: videoId, openPlayer: true)
         }
     }
 
