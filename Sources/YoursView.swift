@@ -152,7 +152,7 @@ struct YoursView: View {
                     BlazeMusicCard(title: track.title, subtitle: track.artist,
                                    thumbnail: track.artURL(size: 544)?.absoluteString
                                        ?? track.thumbnail) {
-                        player.play(tracks, startAt: i)
+                        player.playFromList(track, within: tracks)
                         player.openFullPlayer()
                     }
                 }
@@ -234,7 +234,7 @@ struct YoursView: View {
                         BlazeMusicCard(title: songs[i].title, subtitle: songs[i].artist,
                                        thumbnail: songs[i].artURL(size: 544)?.absoluteString
                                            ?? songs[i].thumbnail) {
-                            player.play(songs, startAt: i)
+                            player.playFromList(songs[i], within: songs)
                             player.openFullPlayer()
                         }
                     }

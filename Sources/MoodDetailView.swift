@@ -77,20 +77,14 @@ struct MoodDetailView: View {
         }
     }
 
-    /// As on Home: a playlist or album opens, a song plays with the rest of
-    /// its row behind it.
+    /// As on Home: a playlist or album opens, a song plays with its own radio
+    /// behind it. The rows here are the listener's own mixes filtered by the
+    /// mood, so playing on through the row carried their other languages in.
     private func tap(_ item: HomeItem, within row: [HomeItem]) {
         guard item.browseId == nil else {
             openCard = CardRoute(item: item)
             return
         }
-        guard let vid = item.videoId, !vid.isEmpty else { return }
-        let songs = row.filter { $0.browseId == nil && !($0.videoId ?? "").isEmpty }
-        if songs.isEmpty {
-            player.playWithRadio(item.asTrack)
-        } else {
-            let start = songs.firstIndex { $0.videoId == vid } ?? 0
-            player.play(songs.map(\.asTrack), startAt: start)
-        }
+        player.playFromShelf(item, within: row)
     }
 }

@@ -70,7 +70,7 @@ struct HistoryView: View {
 
                     ForEach(Array(section.tracks.enumerated()), id: \.element.id) { index, track in
                         SongRow(track: track, player: player) {
-                            player.play(section.tracks, startAt: index)
+                            player.playFromList(track, within: section.tracks)
                             player.openFullPlayer()
                         }
                         .padding(.leading, 16)

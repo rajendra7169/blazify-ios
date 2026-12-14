@@ -41,11 +41,11 @@ struct SpeedDialGrid: View {
         Button {
             switch pin.kind {
             case .song:
-                // The rest of the dial goes behind it: a tile that plays one song
-                // and stops is the same dead end a single card always was.
+                // The song's own radio goes behind it (the pins are a mix of
+                // everything the listener likes); with Start a radio off, the
+                // rest of the dial, so a tile is never a dead end.
                 let queue = dial.songs
-                let start = queue.firstIndex { $0.videoId == pin.key } ?? 0
-                player.play(queue.isEmpty ? [pin.track] : queue, startAt: start)
+                player.playFromList(pin.track, within: queue.isEmpty ? [pin.track] : queue)
             case .playlist, .artist:
                 onOpen(pin.item)
             }
