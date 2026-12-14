@@ -692,11 +692,28 @@ final class Player: ObservableObject {
         }.withoutBlockedArtists()
         guard refill else { return songs }
         songs = ContentPrefs.filtered(songs)
+        songs = withoutClips(songs, seed: seed)
         let since = Date().addingTimeInterval(-Self.similarSkipHeard)
         let heardLately = Set(PlayHistory.events.filter { $0.at >= since }.map(\.videoId))
         // Only drop the songs heard lately when enough are left to keep playing.
         let notHeard = songs.filter { !heardLately.contains($0.videoId) }
         return notHeard.count >= 5 ? notHeard : songs
+    }
+
+    /// In the songs Blazify picks to carry a queue on: no 30-second clips
+    /// behind a full-length song, and no "Trending Version" cuts — both turn up
+    /// on later radio pages and sound like a skip. Left as they were when fewer
+    /// than five songs would remain, so the queue never runs dry over it.
+    private func withoutClips(_ songs: [Track], seed: Track) -> [Track] {
+        // The queue's figure for the seed: a tapped song often arrives without a
+        // length, and the player fills it in once it plays.
+        let seedLength = queue.first { $0.videoId == seed.videoId && $0.duration > 0 }?.duration ?? seed.duration
+        let kept = songs.filter { song in
+            if song.title.range(of: "trending version", options: .caseInsensitive) != nil { return false }
+            if seedLength > 120, song.duration > 0, song.duration < 90 { return false }
+            return true
+        }
+        return kept.count >= 5 ? kept : songs
     }
 
     /// The first page of a song's radio: YouTube's own (what YouTube Music and
