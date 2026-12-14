@@ -676,10 +676,11 @@ final class Player: ObservableObject {
     private static let similarSkipHeard: TimeInterval = 6 * 60 * 60
 
     /// What of a radio page joins the queue: never a song already in the queue
-    /// or twice in one batch (pages of one radio overlap by about half). A
-    /// carry-on (`refill`) also applies the content settings and blocked
-    /// artists, and drops songs heard in the last few hours when enough are
-    /// left to keep playing.
+    /// or twice in one batch (pages of one radio overlap by about half), and
+    /// never a blocked artist — on the first page too, which used to let them
+    /// through. A carry-on (`refill`) also applies the content settings and
+    /// drops songs heard in the last few hours when enough are left to keep
+    /// playing.
     /// On the main actor: the blocked-artist list lives there.
     @MainActor
     private func radioSongsToAdd(_ fresh: [Track], seed: Track, refill: Bool) -> [Track] {
@@ -688,9 +689,9 @@ final class Player: ObservableObject {
         var songs = fresh.filter {
             !$0.videoId.isEmpty && $0.videoId != seed.videoId
                 && !queued.contains($0.videoId) && unique.insert($0.videoId).inserted
-        }
+        }.withoutBlockedArtists()
         guard refill else { return songs }
-        songs = ContentPrefs.filtered(songs).withoutBlockedArtists()
+        songs = ContentPrefs.filtered(songs)
         let since = Date().addingTimeInterval(-Self.similarSkipHeard)
         let heardLately = Set(PlayHistory.events.filter { $0.at >= since }.map(\.videoId))
         // Only drop the songs heard lately when enough are left to keep playing.
