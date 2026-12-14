@@ -933,26 +933,84 @@ enum YouTube {
 
     /// The songs of a watch mix, in the order YouTube queued them.
     static func mix(playlistId: String) async -> [Track] {
-        guard !playlistId.isEmpty else { return [] }
+        await radioPage(playlistId: playlistId).tracks
+    }
+
+    /// One page of a watch mix, and the key to the page after it.
+    struct RadioPage {
+        var tracks: [Track] = []
+        /// Asks for the same radio's next page. A song's radio runs on for
+        /// hundreds of songs this way, all of them like the song it began with.
+        var continuation: String?
+        /// The song the radio was asked for, when the request named it.
+        var seed: Track?
+    }
+
+    /// A page of a watch mix: the first one, or the page after `continuation`.
+    ///
+    /// Paging the same radio is what keeps a long queue on the song it began
+    /// with. Each page holds about fifty songs, some of them already on an
+    /// earlier page, so the caller drops what it already has.
+    ///
+    /// With `videoId` the request also names the song, which then comes back
+    /// at the head of the list with its title and art; it is handed back as
+    /// `seed`, not in `tracks`.
+    static func radioPage(playlistId: String, videoId: String? = nil,
+                          continuation: String? = nil) async -> RadioPage {
+        guard !playlistId.isEmpty else { return RadioPage() }
         var visitor = Auth.shared.visitorData
         if visitor == nil { visitor = await visitorData() }
         var client: [String: Any] = ["clientName": "WEB_REMIX", "clientVersion": remixVersion,
                                      "hl": ContentPrefs.locale.hl, "gl": ContentPrefs.locale.gl]
         if let visitor { client["visitorData"] = visitor }
         let nextURL = "https://music.youtube.com/youtubei/v1/next?prettyPrint=false"
+        var body: [String: Any] = ["context": ["client": client], "playlistId": playlistId]
+        if let videoId, !videoId.isEmpty { body["videoId"] = videoId }
+        if let continuation, !continuation.isEmpty { body["continuation"] = continuation }
         // Signed in is the whole point of this mix, so the request carries the
         // account: the same id answers a stranger with a general mix.
         guard let json = await post(nextURL, name: "67", version: remixVersion,
                                     userAgent: webUA, visitor: visitor,
-                                    body: ["context": ["client": client],
-                                           "playlistId": playlistId],
+                                    body: body,
                                     login: true)
-        else { return [] }
+        else { return RadioPage() }
 
         var out: [Track] = []
         var seen = Set<String>()
         collectPanelTracks(json, into: &out, seen: &seen)
-        return ContentPrefs.withoutVideosUnlessOnly(out)
+        var page = RadioPage()
+        if let videoId, let at = out.firstIndex(where: { $0.videoId == videoId }) {
+            page.seed = out.remove(at: at)
+        }
+        page.tracks = ContentPrefs.withoutVideosUnlessOnly(out)
+        page.continuation = radioContinuation(json)
+        return page
+    }
+
+    /// The key to a watch queue's next page: `nextRadioContinuationData` (or
+    /// `nextContinuationData`) on the queue's own panel, on the first page and
+    /// on every page after.
+    private static func radioContinuation(_ node: Any) -> String? {
+        if let dict = node as? [String: Any] {
+            for key in ["playlistPanelRenderer", "playlistPanelContinuation"] {
+                guard let panel = dict[key] as? [String: Any],
+                      let list = panel["continuations"] as? [[String: Any]] else { continue }
+                for entry in list {
+                    for name in ["nextRadioContinuationData", "nextContinuationData"] {
+                        if let token = (entry[name] as? [String: Any])?["continuation"] as? String,
+                           !token.isEmpty { return token }
+                    }
+                }
+            }
+            for value in dict.values {
+                if let found = radioContinuation(value) { return found }
+            }
+        } else if let list = node as? [Any] {
+            for value in list {
+                if let found = radioContinuation(value) { return found }
+            }
+        }
+        return nil
     }
 
     /// The songs of a watch queue (`playlistPanelVideoRenderer`), which is how a

@@ -300,6 +300,9 @@ final class Player: ObservableObject {
         queue = saved.tracks
         originalQueue = saved.tracks
         index = min(max(saved.index, 0), saved.tracks.count - 1)
+        // The radio's place is not saved; the song the queue began with is the
+        // one a song's radio queue was started from, so it seeds the next.
+        resetRadio(tapped: saved.tracks.first)
         resumePosition = saved.position
         resumeVideoId = saved.tracks[index].videoId
         // Fill the transport in now so the slider and times aren't blank before
@@ -425,6 +428,7 @@ final class Player: ObservableObject {
         originalQueue = tracks
         queue = tracks
         index = startAt
+        resetRadio(tapped: tracks.indices.contains(startAt) ? tracks[startAt] : nil)
         if isShuffled { applyShuffle() }
         loadCurrent()
     }
@@ -453,14 +457,15 @@ final class Player: ObservableObject {
 
         Task { @MainActor in
             defer { self.queueLoading = false }
-            var fresh = await self.radioTracks(for: track)
-            VideoArtLog.note("radio \(track.videoId): request 1 brought \(fresh.count) songs")
-            if fresh.isEmpty {
+            var page = await self.radioFirstPage(for: track)
+            VideoArtLog.note("radio \(track.videoId): request 1 brought \(page.tracks.count) songs")
+            if page.tracks.isEmpty {
                 // One more try: a slow or dropped answer left the queue one song long,
                 // and then it only filled once that song had ended.
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
-                fresh = await self.radioTracks(for: track)
+                page = await self.radioFirstPage(for: track)
             }
+            let fresh = page.tracks
             // The person may have moved on to another song while this was in flight;
             // songs like the old one would not belong behind the new one.
             guard !self.isLateAnswer(token, for: track.videoId) else { return }
@@ -472,11 +477,13 @@ final class Player: ObservableObject {
                 VideoArtLog.note("radio \(track.videoId): moved on, \(fresh.count) not added")
                 return
             }
+            // This song's radio is the queue's from here on: later songs come from
+            // its next pages, not from a new radio for whatever is last.
+            if !fresh.isEmpty { self.adoptRadio(seed: track, continuation: page.continuation) }
             // What is already queued stays (a Play next, an Add to queue made meanwhile);
             // the radio goes after it, without repeats. It used to be dropped whenever the
             // queue was no longer exactly this one song.
-            let known = Set(self.queue.map(\.videoId))
-            let add = fresh.filter { !known.contains($0.videoId) }
+            let add = self.radioSongsToAdd(fresh, seed: track, refill: false)
             VideoArtLog.note("radio \(track.videoId): \(fresh.count) found, \(add.count) added to \(self.queue.count)")
             guard !add.isEmpty else { return }
             self.queue.append(contentsOf: add)
@@ -514,16 +521,13 @@ final class Player: ObservableObject {
     /// A list running out is being carried on with similar songs; one request
     /// at a time.
     private var continuingWithSimilar = false
-    /// Songs heard this recently are left out when a list is carried on.
-    private static let similarSkipHeard: TimeInterval = 6 * 60 * 60
-
     /// An album, a playlist or a list from the library has an end, and reaching
     /// it used to mean the music stopped while the next songs were looked for.
     /// With Similar content on (Autoplay and Start a radio, both on by
-    /// default), the last song's radio joins the end of the queue three songs
-    /// before it, and again each time the end comes near, as YouTube Music
-    /// does. Not while a queue is still loading, on repeat, on a live station
-    /// or in Listen Together.
+    /// default), more songs join the end of the queue three songs before it,
+    /// and again each time the end comes near, as YouTube Music does. Not while
+    /// a queue is still loading, on repeat, on a live station or in Listen
+    /// Together. Where the songs come from is `fetchRadioSongs`.
     private func maybeContinueWithSimilar() {
         let prefs = PlaybackPrefs.shared
         guard prefs.autoplay, prefs.autoRadioQueue,
@@ -531,48 +535,175 @@ final class Player: ObservableObject {
               repeatMode == .off,
               !queue.isEmpty, queue.count - index <= 3,
               let current, !liveBroadcasts.contains(current.videoId) else { return }
-        // The radio of the last song that has one: an imported file or a
-        // station has none.
-        guard let seed = queue.last(where: {
-            !$0.videoId.isEmpty && !LocalMusic.isLocal($0.videoId) && !liveBroadcasts.contains($0.videoId)
-        }) else { return }
         let lastQueued = queue.last?.videoId
         continuingWithSimilar = true
-        Task { @MainActor in
-            defer { self.continuingWithSimilar = false }
-            // A guest follows the host's queue, and the host's own choice is
-            // what the room hears.
-            guard ListenTogether.shared.state != .inRoom else { return }
-            let queued = Set(self.queue.map(\.videoId))
-            let since = Date().addingTimeInterval(-Self.similarSkipHeard)
-            let heardLately = Set(PlayHistory.events.filter { $0.at >= since }.map(\.videoId))
-            let fresh = ContentPrefs.filtered(await self.radioTracks(for: seed))
-                .withoutBlockedArtists()
-                .filter { !queued.contains($0.videoId) }
-            var unique = Set<String>()
-            let deduped = fresh.filter { unique.insert($0.videoId).inserted }
-            // Only drop the songs heard lately when enough are left to keep playing.
-            let notHeard = deduped.filter { !heardLately.contains($0.videoId) }
-            let add = notHeard.count >= 5 ? notHeard : deduped
+        // A guest follows the host's queue, and the host's own choice is
+        // what the room hears.
+        fetchRadioSongs(notInRoom: true) { add in
+            self.continuingWithSimilar = false
             // The person may have started something else meanwhile; then this
             // is not wanted.
-            guard !add.isEmpty, self.hasTrack, self.queue.last?.videoId == lastQueued else { return }
+            guard let add, !add.isEmpty, self.hasTrack, self.queue.last?.videoId == lastQueued else { return }
             self.queue.append(contentsOf: add)
             self.originalQueue.append(contentsOf: add)
             self.saveQueue()
             // The song playing may be the last one, already past the point
             // where the next is made ready; now there is a next to get ready.
             self.prefetchNext()
-            VideoArtLog.note("queue ran low: carrying on with \(add.count) songs like \(seed.videoId)")
+            VideoArtLog.note("queue ran low: carrying on with \(add.count) songs like \(self.radioSeed?.videoId ?? "?")")
         }
     }
 
-    /// What to play after a song: YouTube's own radio for it (what YouTube Music and
+    // MARK: - The radio behind the queue
+
+    /// The song whose radio is filling this queue, and the key to that radio's
+    /// next page.
+    ///
+    /// A queue used to grow by starting a new radio from whatever song was
+    /// last in it, every fifty songs or so. Each new radio began where the
+    /// last had drifted furthest, so a Hindi song's queue walked on to Nepali
+    /// pop, then to bhajans. Now the same radio is paged for as long as it
+    /// goes on, which is hundreds of songs.
+    private var radioSeed: Track?
+    private var radioContinuation: String?
+    /// The song this queue was started from.
+    private var radioTapped: Track?
+    /// Songs played to the end or liked while this queue plays: the listener
+    /// chose to keep them, so a new radio may start from one of them. Newest last.
+    private var radioAnchors: [Track] = []
+    /// Songs whose radio this queue has already asked for.
+    private var radioSeedsUsed: Set<String> = []
+    /// Requests in a row that brought nothing, so a radio that cannot be
+    /// reached is given up on rather than asked for forever.
+    private var radioFailures = 0
+
+    /// A new queue: nothing of the old one's radio carries over.
+    private func resetRadio(tapped: Track?) {
+        radioSeed = nil
+        radioContinuation = nil
+        radioSeedsUsed = []
+        radioAnchors = []
+        radioFailures = 0
+        radioTapped = tapped.flatMap { canSeedRadio($0) ? $0 : nil }
+    }
+
+    /// This song's radio now fills the queue.
+    private func adoptRadio(seed: Track, continuation: String?) {
+        radioSeed = seed
+        radioContinuation = continuation
+        radioSeedsUsed.insert(seed.videoId)
+        radioFailures = 0
+    }
+
+    /// A song with a radio: an imported file or a station has none.
+    private func canSeedRadio(_ track: Track) -> Bool {
+        !track.videoId.isEmpty && !LocalMusic.isLocal(track.videoId) && !liveBroadcasts.contains(track.videoId)
+    }
+
+    /// A song of this queue was played to its end, or liked: one a new radio
+    /// may start from.
+    private func noteRadioAnchor(_ track: Track) {
+        guard canSeedRadio(track), queue.contains(where: { $0.videoId == track.videoId }) else { return }
+        radioAnchors.removeAll { $0.videoId == track.videoId }
+        radioAnchors.append(track)
+        if radioAnchors.count > 30 { radioAnchors.removeFirst(radioAnchors.count - 30) }
+    }
+
+    /// Which radio the next songs come from: the next page of the one already
+    /// filling the queue; once that has run out, the radio of the song the
+    /// queue was started from; then of the newest song played through or liked.
+    /// Never simply the last song queued. Only when every one of those has had
+    /// its turn does the song playing seed one.
+    private func nextRadioRequest() -> (seed: Track, continuation: String?)? {
+        if let seed = radioSeed, let next = radioContinuation { return (seed, next) }
+        if let tapped = radioTapped, !radioSeedsUsed.contains(tapped.videoId) { return (tapped, nil) }
+        if let anchor = radioAnchors.last(where: { !radioSeedsUsed.contains($0.videoId) }) { return (anchor, nil) }
+        if let current, canSeedRadio(current), !radioSeedsUsed.contains(current.videoId) { return (current, nil) }
+        return nil
+    }
+
+    /// Fetches the next songs for this queue and hands over the ones to add —
+    /// none when there are none — or nil when a newer queue has replaced this
+    /// one meanwhile. A page that is all songs already queued is followed by
+    /// the next one, a few times at most.
+    private func fetchRadioSongs(notInRoom: Bool = false, _ done: @escaping ([Track]?) -> Void) {
+        let token = QueueTap.current
+        Task { @MainActor in
+            if notInRoom, ListenTogether.shared.state == .inRoom {
+                done([])
+                return
+            }
+            var add: [Track] = []
+            var tries = 0
+            while add.isEmpty, tries < 3, let request = self.nextRadioRequest() {
+                tries += 1
+                let page: YouTube.RadioPage
+                if let continuation = request.continuation {
+                    page = await YouTube.radioPage(playlistId: "RDAMVM" + request.seed.videoId,
+                                                   continuation: continuation)
+                } else {
+                    page = await self.radioFirstPage(for: request.seed)
+                }
+                guard QueueTap.current == token else {
+                    done(nil)
+                    return
+                }
+                if page.tracks.isEmpty, page.continuation == nil {
+                    // Nothing came back: most likely no connection. The same
+                    // request is tried again with the next song, and given up
+                    // on after a second miss so another seed can have a turn.
+                    self.radioFailures += 1
+                    VideoArtLog.note("radio \(request.seed.videoId): page came back empty (\(self.radioFailures) in a row)")
+                    if self.radioFailures >= 2 {
+                        self.radioFailures = 0
+                        if request.continuation != nil {
+                            self.radioContinuation = nil
+                        } else {
+                            self.radioSeedsUsed.insert(request.seed.videoId)
+                        }
+                    }
+                    break
+                }
+                self.adoptRadio(seed: request.seed, continuation: page.continuation)
+                add = self.radioSongsToAdd(page.tracks, seed: request.seed, refill: true)
+                VideoArtLog.note("radio \(request.seed.videoId): \(request.continuation == nil ? "first page" : "next page") brought \(page.tracks.count), \(add.count) new")
+            }
+            done(add)
+        }
+    }
+
+    /// Songs heard this recently are left out when a list is carried on.
+    private static let similarSkipHeard: TimeInterval = 6 * 60 * 60
+
+    /// What of a radio page joins the queue: never a song already in the queue
+    /// or twice in one batch (pages of one radio overlap by about half). A
+    /// carry-on (`refill`) also applies the content settings and blocked
+    /// artists, and drops songs heard in the last few hours when enough are
+    /// left to keep playing.
+    /// On the main actor: the blocked-artist list lives there.
+    @MainActor
+    private func radioSongsToAdd(_ fresh: [Track], seed: Track, refill: Bool) -> [Track] {
+        let queued = Set(queue.map(\.videoId))
+        var unique = Set<String>()
+        var songs = fresh.filter {
+            !$0.videoId.isEmpty && $0.videoId != seed.videoId
+                && !queued.contains($0.videoId) && unique.insert($0.videoId).inserted
+        }
+        guard refill else { return songs }
+        songs = ContentPrefs.filtered(songs).withoutBlockedArtists()
+        let since = Date().addingTimeInterval(-Self.similarSkipHeard)
+        let heardLately = Set(PlayHistory.events.filter { $0.at >= since }.map(\.videoId))
+        // Only drop the songs heard lately when enough are left to keep playing.
+        let notHeard = songs.filter { !heardLately.contains($0.videoId) }
+        return notHeard.count >= 5 ? notHeard : songs
+    }
+
+    /// The first page of a song's radio: YouTube's own (what YouTube Music and
     /// Blazify on Android queue), else the songs on its Related page.
-    private func radioTracks(for track: Track) async -> [Track] {
-        let mix = await YouTube.mix(playlistId: "RDAMVM" + track.videoId)
-            .filter { !$0.videoId.isEmpty && $0.videoId != track.videoId }
-        if !mix.isEmpty { return mix }
+    private func radioFirstPage(for track: Track) async -> YouTube.RadioPage {
+        var page = await YouTube.radioPage(playlistId: "RDAMVM" + track.videoId)
+        page.tracks = page.tracks.filter { !$0.videoId.isEmpty && $0.videoId != track.videoId }
+        if !page.tracks.isEmpty { return page }
         // Says why a song ended up playing alone, with nothing to skip to.
         VideoArtLog.note("queue request for \(track.videoId) (radio) came back with no songs: trying its related songs")
         let related = await YouTube.related(videoId: track.videoId)
@@ -581,7 +712,7 @@ final class Player: ObservableObject {
             .map(\.asTrack)
             .filter { !$0.videoId.isEmpty && $0.videoId != track.videoId }
         if related.isEmpty { VideoArtLog.note("queue request for \(track.videoId) (related) came back with no songs") }
-        return related
+        return YouTube.RadioPage(tracks: related, continuation: nil, seed: nil)
     }
 
     /// Advance if there's somewhere to go. Returns false at the end of the
@@ -661,6 +792,7 @@ final class Player: ObservableObject {
         Task { await LastFM.shared.love(track, loved: liked) }
         let id = track.videoId
         apply(track, liked: liked)
+        if liked { noteRadioAnchor(track) }
         guard Auth.shared.isLoggedIn else { return }
         Task {
             let ok = await YouTube.rateSong(videoId: id, like: liked)
@@ -1000,6 +1132,7 @@ final class Player: ObservableObject {
         queue = []
         originalQueue = []
         index = 0
+        resetRadio(tapped: nil)
         duration = 0
         lastError = nil
         showFullPlayer = false
@@ -1208,6 +1341,7 @@ final class Player: ObservableObject {
         // its end must not advance it a second time.
         guard !crossfading, !endHandled else { return }
         endHandled = true
+        if let finished = current { noteRadioAnchor(finished) }
         if sleepAtEndOfSong {
             sleepAtEndOfSong = false
             stopForSleep()
@@ -1291,26 +1425,17 @@ final class Player: ObservableObject {
         }
     }
 
-    /// Pull the last song's related tracks in and carry on playing.
+    /// The queue ran out: more of its radio comes in and playing carries on —
+    /// the next page of the radio already filling it, or a radio from the song
+    /// it was started from or one played through. It used to be the songs on
+    /// the last song's Related page, which drifted further with every round.
     private func extendWithRadio(from track: Track) {
-        // An imported file has no catalogue id, so there's no radio to build
-        // from it — asking would just spin the loading state on a doomed call.
-        guard !LocalMusic.isLocal(track.videoId) else { return }
         isLoading = true
-        let token = QueueTap.current
-        Task { @MainActor in
-            // `related` hands back shelves of cards, so flatten to the songs —
-            // items with a videoId and no browseId are playable tracks.
-            let shelves = await YouTube.related(videoId: track.videoId)
+        fetchRadioSongs { add in
             // Another song tapped meanwhile is playing: this must not move it on.
-            guard !self.isLateAnswer(token, for: track.videoId) else { return }
-            let known = Set(self.queue.map(\.videoId))
-            let fresh = shelves
-                .flatMap(\.items)
-                .filter { $0.browseId == nil }
-                .map(\.asTrack)
-                .filter { !$0.videoId.isEmpty && !known.contains($0.videoId) }
-            guard !fresh.isEmpty else {
+            guard let add else { return }
+            guard !add.isEmpty else {
+                VideoArtLog.note("queue ended after \(track.videoId): no more songs to carry on with")
                 self.isLoading = false
                 self.avPlayer?.pause()
                 self.isPlaying = false
@@ -1318,7 +1443,9 @@ final class Player: ObservableObject {
                 self.updateNowPlaying()
                 return
             }
-            self.queue.append(contentsOf: fresh)
+            self.queue.append(contentsOf: add)
+            self.originalQueue.append(contentsOf: add)
+            self.saveQueue()
             self.endHandled = false
             _ = self.next(auto: true)
         }
@@ -1941,6 +2068,8 @@ final class Player: ObservableObject {
         fadePlayer = nil
         crossfading = false
 
+        // Faded out at its end: played through.
+        if let finished = current { noteRadioAnchor(finished) }
         index += 1
         adoptPlayingTrack(realDuration: fadeDuration)
         fadeDuration = 0
