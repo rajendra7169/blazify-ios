@@ -35,7 +35,7 @@ struct DeveloperAppsView: View {
                                 .font(.system(size: 11))
                                 .foregroundStyle(palette.onSurfaceVariant)
                                 .multilineTextAlignment(.center)
-                                .lineLimit(2)
+                                .lineLimit(3)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity)
