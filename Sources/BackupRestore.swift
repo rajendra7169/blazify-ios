@@ -35,7 +35,7 @@ enum BlazifyBackup {
         "offlineHomeCached", "offlineHomeDownloaded", "offlineHomeDevice",
         "pauseListenHistory", "pauseSearchHistory",
         // Storage
-        "enableSongCache", "maxSongCacheMB", "maxImageCacheMB",
+        "enableSongCache", "songCacheLimitMB", "maxSongCacheMB", "maxImageCacheMB",
     ]
 
     /// Raw data blobs (JSON already) that ride along verbatim.
