@@ -1252,6 +1252,23 @@ enum YouTube {
         }
         if about.isEmpty { about = runsJoined(immersive?["description"]) }
 
+        // Signed in, a music video's row on the artist's own page can carry its
+        // length or "Played" where the artist goes, or nothing: those are the
+        // page's artist, not "Played".
+        let ownId = channelId ?? browseId
+        sections = sections.map { section in
+            guard !section.songs.isEmpty else { return section }
+            let songs = section.songs.map { song -> Track in
+                let artist = song.artist.trimmingCharacters(in: .whitespaces)
+                guard artist.isEmpty || ArtistNames.isRowLabel(artist) else { return song }
+                return Track(videoId: song.videoId, title: song.title, artist: name, thumbnail: song.thumbnail,
+                             duration: song.duration, artistId: song.artistId ?? ownId, explicit: song.explicit,
+                             video: song.video, videoType: song.videoType, setVideoId: song.setVideoId)
+            }
+            return ArtistSection(title: section.title, songs: songs, cards: section.cards,
+                                 moreBrowseId: section.moreBrowseId, moreParams: section.moreParams)
+        }
+
         return ArtistPage(name: name, thumbnail: thumb, subscribers: subscribers,
                           sections: sections, following: following,
                           channelId: channelId ?? browseId,
