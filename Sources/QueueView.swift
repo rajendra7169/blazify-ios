@@ -20,7 +20,24 @@ struct QueueView: View {
     private var summary: String {
         let count = player.queue.count
         let songs = songCountText(count)
-        let total = player.queue.reduce(0) { $0 + max($1.duration, 0) }
+        // Songs queued from a grid or a shelf (Speed dial's among them) often come
+        // without a length, and the total left them out, or showed nothing at all.
+        // A song without one counts with the length kept for it on the phone.
+        let unknown = player.queue.filter { $0.duration <= 0 }
+        var kept: [String: Double] = [:]
+        if !unknown.isEmpty {
+            let wanted = Set(unknown.map(\.videoId))
+            for track in PlayHistory.tracks + player.favoriteTracks
+                where track.duration > 0 && wanted.contains(track.videoId) && kept[track.videoId] == nil {
+                kept[track.videoId] = track.duration
+            }
+        }
+        let total = player.queue.reduce(0.0) { sum, track in
+            if track.duration > 0 { return sum + track.duration }
+            return sum + (Downloads.shared.duration(for: track.videoId)
+                ?? AudioCache.shared.duration(for: track.videoId)
+                ?? kept[track.videoId] ?? 0)
+        }
         guard total > 0 else { return songs }
         return songs + " · " + timeString(total)
     }
