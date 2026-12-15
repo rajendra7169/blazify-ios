@@ -832,3 +832,41 @@
 /* Song counts on library cards, the queue and Stats */
 "1 song" = "1 song";
 "%lld songs" = "%lld songs";
+
+/* The artist page */
+"Follow" = "Follow";
+"Following" = "Following";
+"play" = "play";
+"plays" = "plays";
+"listened" = "listened";
+"in your year" = "in your year";
+"You and %@" = "You and %@";
+"Your most played" = "Your most played";
+"Play your favourites" = "Play your favourites";
+"Latest release" = "Latest release";
+"Discography" = "Discography";
+"Videos" = "Videos";
+"Similar" = "Similar";
+"Saved" = "Saved";
+"Search songs by %@" = "Search songs by %@";
+"Play top songs next" = "Play top songs next";
+"Add top songs to queue" = "Add top songs to queue";
+"Download top songs" = "Download top songs";
+"Add top songs to playlist" = "Add top songs to playlist";
+"Share artist card" = "Share artist card";
+"Open in YouTube Music" = "Open in YouTube Music";
+"YouTube channel" = "YouTube channel";
+"Share artist" = "Share artist";
+"About %@" = "About %@";
+"Show more" = "Show more";
+"From Wikipedia · CC BY-SA" = "From Wikipedia · CC BY-SA";
+"Making the picture…" = "Making the picture…";
+"The top songs are already saved" = "The top songs are already saved";
+"Downloading 1 song" = "Downloading 1 song";
+"Downloading %lld songs" = "Downloading %lld songs";
+"Link copied" = "Link copied";
+"Pin to speed dial" = "Pin to speed dial";
+"Unpin from speed dial" = "Unpin from speed dial";
+"More" = "More";
+"See all" = "See all";
+"Clear search" = "Clear search";

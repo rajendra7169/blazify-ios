@@ -100,6 +100,16 @@ enum ArtistListening {
         return Array(filtered.prefix(limit).compactMap { lookup[$0.key] }.filter(ContentPrefs.allowsExceptVideo))
     }
 
+    /// The listener's own songs by them: played most first, then liked, then
+    /// downloaded. What the search inside the artist finds on the phone itself.
+    static func ownSongs(ids: Set<String>, name: String, player: Player) -> [Track] {
+        var seen = Set<String>()
+        let mine = favourites(ids: ids, name: name, limit: 500)
+            + player.favoriteTracks.filter { isBy($0, ids: ids, name: name) }
+            + Downloads.shared.tracks.filter { isBy($0, ids: ids, name: name) }
+        return mine.filter { !$0.videoId.isEmpty && seen.insert($0.videoId).inserted }
+    }
+
     /// "7h 12m", "45m": at least a minute, as Android writes it, in the phone's language.
     static func listened(_ seconds: Double) -> String {
         let minutes = max(1, Int(seconds / 60))

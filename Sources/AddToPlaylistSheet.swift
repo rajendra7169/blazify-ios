@@ -6,6 +6,8 @@ import SwiftUI
 struct AddToPlaylistSheet: View {
     @Environment(\.palette) private var palette
     let track: Track
+    /// More songs to add with it, in one go (an artist's top songs).
+    var more: [Track] = []
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var auth = Auth.shared
 
@@ -117,7 +119,7 @@ struct AddToPlaylistSheet: View {
     private func add(to playlist: UserPlaylist) {
         busyID = playlist.id
         Task {
-            let ok = await YouTube.addToPlaylist(playlistId: playlist.id, videoId: track.videoId)
+            let ok = await add(to: playlist.id)
             await MainActor.run {
                 busyID = nil
                 if ok {
@@ -142,11 +144,18 @@ struct AddToPlaylistSheet: View {
                 await MainActor.run { failed = true }
                 return
             }
-            let ok = await YouTube.addToPlaylist(playlistId: id, videoId: track.videoId)
+            let ok = await add(to: id)
             await MainActor.run {
                 if ok { dismiss() } else { failed = true }
             }
         }
+    }
+
+    /// The song, or the song and the rest of them in one request.
+    private func add(to playlistId: String) async -> Bool {
+        if more.isEmpty { return await YouTube.addToPlaylist(playlistId: playlistId, videoId: track.videoId) }
+        let ids = ([track] + more).map(\.videoId)
+        return await YouTube.addToPlaylist(playlistId: playlistId, videoIds: ids) > 0
     }
 
     private func load() async {

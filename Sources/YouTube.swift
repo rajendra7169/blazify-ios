@@ -1203,8 +1203,16 @@ enum YouTube {
             if channelId != nil { break }
         }
 
+        // The header's Shuffle and Radio buttons: each starts a mix of the artist.
+        func headerMix(_ key: String) -> String? {
+            let nav = ((immersive?[key] as? [String: Any])?["buttonRenderer"] as? [String: Any])?["navigationEndpoint"]
+                as? [String: Any]
+            return ((nav?["watchEndpoint"] ?? nav?["watchPlaylistEndpoint"]) as? [String: Any])?["playlistId"] as? String
+        }
+
         // Shelves: musicShelfRenderer = song list, musicCarouselShelfRenderer = cards.
         var sections: [ArtistSection] = []
+        var about = ""
         if let contents = json["contents"] as? [String: Any],
            let browse = contents["singleColumnBrowseResultsRenderer"] as? [String: Any],
            let tabs = browse["tabs"] as? [[String: Any]],
@@ -1218,23 +1226,39 @@ enum YouTube {
                     var seen = Set<String>()
                     collectTracks(shelf, into: &tracks, seen: &seen)
                     if !tracks.isEmpty {
-                        sections.append(ArtistSection(title: runsFirst(shelf["title"]),
-                                                      songs: tracks, cards: []))
+                        // All of them: the title's link, else the button under the list.
+                        let titleLink = ((shelf["title"] as? [String: Any])?["runs"] as? [[String: Any]])?
+                            .first?["navigationEndpoint"] as? [String: Any]
+                        let bottom = shelf["bottomEndpoint"] as? [String: Any]
+                        let more = (titleLink?["browseEndpoint"] ?? bottom?["browseEndpoint"]) as? [String: Any]
+                        sections.append(ArtistSection(title: runsFirst(shelf["title"]), songs: tracks, cards: [],
+                                                      moreBrowseId: more?["browseId"] as? String,
+                                                      moreParams: more?["params"] as? String))
                     }
                 } else if let shelf = section["musicCarouselShelfRenderer"] as? [String: Any] {
                     let head = (shelf["header"] as? [String: Any])?["musicCarouselShelfBasicHeaderRenderer"] as? [String: Any]
                     let cards = (shelf["contents"] as? [[String: Any]] ?? []).compactMap(parseHomeItem)
+                    let button = (head?["moreContentButton"] as? [String: Any])?["buttonRenderer"] as? [String: Any]
+                    let more = (button?["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any]
                     if !cards.isEmpty {
-                        sections.append(ArtistSection(title: runsFirst(head?["title"]),
-                                                      songs: [], cards: cards))
+                        sections.append(ArtistSection(title: runsFirst(head?["title"]), songs: [], cards: cards,
+                                                      moreBrowseId: more?["browseId"] as? String,
+                                                      moreParams: more?["params"] as? String))
                     }
+                } else if let shelf = section["musicDescriptionShelfRenderer"] as? [String: Any], about.isEmpty {
+                    about = runsJoined(shelf["description"])
                 }
             }
         }
+        if about.isEmpty { about = runsJoined(immersive?["description"]) }
 
         return ArtistPage(name: name, thumbnail: thumb, subscribers: subscribers,
                           sections: sections, following: following,
-                          channelId: channelId ?? browseId)
+                          channelId: channelId ?? browseId,
+                          monthly: runsFirst(immersive?["monthlyListenerCount"]),
+                          about: about,
+                          shufflePlaylistId: headerMix("playButton"),
+                          radioPlaylistId: headerMix("startRadioButton"))
     }
 
     // MARK: - Moods & genres

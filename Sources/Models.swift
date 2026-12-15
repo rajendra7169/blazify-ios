@@ -197,6 +197,26 @@ struct ArtistSection: Identifiable {
     let title: String
     let songs: [Track]
     let cards: [HomeItem]
+    /// Where all of it lives (See all), when YouTube links it: a playlist
+    /// ("VL…") for songs and videos, a browse page with params for the rest.
+    var moreBrowseId: String?
+    var moreParams: String?
+
+    /// What the shelf holds, read from its items rather than its (translated) title.
+    var kind: ArtistSectionKind {
+        if !songs.isEmpty { return .songs }
+        guard !cards.isEmpty else { return .other }
+        if cards.allSatisfy(\.isCircular) { return .similar }
+        if cards.allSatisfy({ ($0.browseId ?? "").hasPrefix("MPRE") }) { return .albums }
+        if cards.allSatisfy({ $0.browseId == nil && !($0.videoId ?? "").isEmpty }) { return .videos }
+        if cards.allSatisfy({ $0.browseId != nil }) { return .playlists }
+        return .other
+    }
+}
+
+/// The kinds of shelf an artist page has.
+enum ArtistSectionKind {
+    case songs, albums, videos, playlists, similar, other
 }
 
 /// An artist channel page.
@@ -209,6 +229,13 @@ struct ArtistPage {
     /// channel id the subscribe endpoint needs.
     var following: Bool = false
     var channelId: String?
+    /// "595K monthly audience", when YouTube gives it.
+    var monthly: String = ""
+    /// The artist's description, the "From Wikipedia" credit still at its end.
+    var about: String = ""
+    /// The artist's shuffle and radio mixes, from the header's buttons.
+    var shufflePlaylistId: String?
+    var radioPlaylistId: String?
 
     var thumbnailURL: URL? { URL(string: thumbnail) }
 }

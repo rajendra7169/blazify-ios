@@ -832,3 +832,41 @@
 /* Song counts on library cards, the queue and Stats */
 "1 song" = "1 गीत";
 "%lld songs" = "%lld गीत";
+
+/* The artist page */
+"Follow" = "फलो गर्नुहोस्";
+"Following" = "फलो गरिएको";
+"play" = "पटक बज्यो";
+"plays" = "पटक बज्यो";
+"listened" = "सुनियो";
+"in your year" = "तपाईंको वर्षमा";
+"You and %@" = "तपाईं र %@";
+"Your most played" = "तपाईंले सबैभन्दा धेरै सुनेको";
+"Play your favourites" = "आफ्ना मनपर्ने बजाउनुहोस्";
+"Latest release" = "नयाँ रिलिज";
+"Discography" = "डिस्कोग्राफी";
+"Videos" = "भिडियो";
+"Similar" = "उस्तै";
+"Saved" = "सेभ छ";
+"Search songs by %@" = "%@ का गीत खोज्नुहोस्";
+"Play top songs next" = "शीर्ष गीत अर्को बजाउनुहोस्";
+"Add top songs to queue" = "शीर्ष गीत लाममा थप्नुहोस्";
+"Download top songs" = "शीर्ष गीत डाउनलोड गर्नुहोस्";
+"Add top songs to playlist" = "शीर्ष गीत प्लेलिस्टमा थप्नुहोस्";
+"Share artist card" = "कलाकार कार्ड साझा गर्नुहोस्";
+"Open in YouTube Music" = "YouTube Music मा खोल्नुहोस्";
+"YouTube channel" = "YouTube च्यानल";
+"Share artist" = "कलाकार साझा गर्नुहोस्";
+"About %@" = "%@ को बारेमा";
+"Show more" = "थप हेर्नुहोस्";
+"From Wikipedia · CC BY-SA" = "Wikipedia बाट · CC BY-SA";
+"Making the picture…" = "तस्बिर बन्दैछ…";
+"The top songs are already saved" = "शीर्ष गीत पहिले नै सेभ छन्";
+"Downloading 1 song" = "1 गीत डाउनलोड हुँदैछ";
+"Downloading %lld songs" = "%lld गीत डाउनलोड हुँदैछन्";
+"Link copied" = "लिंक कपी भयो";
+"Pin to speed dial" = "स्पीड डायलमा पिन गर्नुहोस्";
+"Unpin from speed dial" = "स्पीड डायलबाट अनपिन गर्नुहोस्";
+"More" = "थप";
+"See all" = "सबै हेर्नुहोस्";
+"Clear search" = "खोज खाली गर्नुहोस्";
