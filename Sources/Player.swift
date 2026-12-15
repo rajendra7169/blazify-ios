@@ -768,7 +768,10 @@ final class Player: ObservableObject {
     @discardableResult
     func next(auto: Bool = false) -> Bool {
         // Moved on by hand: the count belonged to the song that was playing.
-        if !auto { repeatCurrentSong(times: 0) }
+        if !auto {
+            repeatCurrentSong(times: 0)
+            if index < queue.count - 1 || repeatMode == .all { noteSkip() }
+        }
         if index < queue.count - 1 {
             // The next song's player is built and buffering from the moment
             // this one is safely ahead, so a skip by hand starts it on the
@@ -786,6 +789,24 @@ final class Player: ObservableObject {
             return true
         }
         return false
+    }
+
+    /// The listener moved on to another song within half a minute: noted in
+    /// the skip log for the queue to learn from later (SkipLog.swift). Moving
+    /// back a song, a broken song skipped by the player and Blaze Together do
+    /// not count.
+    private func noteSkip() {
+        guard let track = current, !track.videoId.isEmpty else { return }
+        let played = currentTime
+        guard played < SkipLog.skipBefore else { return }
+        let entry = SkipEntry(songId: track.videoId, artistIds: [track.artistId].compactMap { $0 },
+                              at: Int64(Date().timeIntervalSince1970 * 1000),
+                              playedMs: Int64(max(played, 0) * 1000), queueIndex: index,
+                              seedId: radioSeed?.videoId ?? radioTapped?.videoId)
+        Task { @MainActor in
+            guard ListenTogether.shared.state != .inRoom else { return }
+            SkipLog.shared.record(entry)
+        }
     }
 
     // MARK: - Shuffle / repeat / favorite
@@ -985,6 +1006,8 @@ final class Player: ObservableObject {
         cancelCrossfade()
         discardPrepared()
         guard queue.indices.contains(i) else { return }
+        // Going back a song is not leaving this one for something else.
+        if i != index, i != index - 1 { noteSkip() }
         index = i
         loadCurrent()
     }
