@@ -50,6 +50,14 @@ struct ArtistFollowPill: View {
     let following: Bool
     let action: () -> Void
 
+    /// How wide the pill is drawn, worked out before it is, for the name beside it.
+    static func width(following: Bool) -> CGFloat {
+        let label = following ? String(localized: "Following") : String(localized: "Follow")
+        let font = UIFont.systemFont(ofSize: UIFontMetrics(forTextStyle: .body).scaledValue(for: 14), weight: .semibold)
+        let text = ceil((label as NSString).size(withAttributes: [.font: font]).width)
+        return min(160, text + 13 + 4 + 28 + 2)
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {

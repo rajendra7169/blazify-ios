@@ -237,7 +237,7 @@ struct ArtistPageView: View {
         let pinnedHeight = statusTop + ArtistMetrics.bar + (list.count >= 2 ? ArtistMetrics.chipRow : 0)
         let collapseAt = max(1, nameTop - statusTop - ArtistMetrics.bar + 40)
         VStack(alignment: .leading, spacing: 0) {
-            header(page, heroHeight: heroHeight, hasHero: hasHero, nameTop: nameTop)
+            header(page, width: width, heroHeight: heroHeight, hasHero: hasHero, nameTop: nameTop)
                 .background(ScrollMark(space: Self.space) { $0.minY <= -collapseAt } onChange: { now in
                     if scroll.collapsed != now { withAnimation(.easeInOut(duration: 0.15)) { scroll.collapsed = now } }
                 })
@@ -307,8 +307,13 @@ struct ArtistPageView: View {
 
     // MARK: Header
 
-    private func header(_ page: ArtistPage, heroHeight: CGFloat, hasHero: Bool, nameTop: CGFloat) -> some View {
-        ZStack(alignment: .top) {
+    private func header(_ page: ArtistPage, width: CGFloat, heroHeight: CGFloat, hasHero: Bool,
+                        nameTop: CGFloat) -> some View {
+        let showsFollow = auth.isLoggedIn && page.channelId != nil
+        let isFollowing = following ?? page.following
+        // The width the name has beside Follow, to tell whether it fits in two lines.
+        let nameWidth = width - 32 - (showsFollow ? ArtistFollowPill.width(following: isFollowing) + 12 : 0)
+        return ZStack(alignment: .top) {
             if hasHero {
                 RemoteImage(url: page.thumbnailURL, size: 1080, logo: false) { palette.surfaceHigh }
                     .frame(maxWidth: .infinity)
@@ -324,10 +329,10 @@ struct ArtistPageView: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .bottom, spacing: 12) {
-                    ArtistHeaderName(name: page.name.isEmpty ? "Unknown" : page.name)
+                    ArtistHeaderName(name: page.name.isEmpty ? "Unknown" : page.name, width: nameWidth)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if auth.isLoggedIn, page.channelId != nil {
-                        ArtistFollowPill(following: following ?? page.following) { toggleFollow() }
+                    if showsFollow {
+                        ArtistFollowPill(following: isFollowing) { toggleFollow() }
                             .disabled(followBusy)
                             .frame(maxWidth: 160)
                             .padding(.bottom, 4)
@@ -762,19 +767,129 @@ struct ScrollMark: View {
     }
 }
 
-/// The artist's name under the photo: short names big, longer ones a step
-/// smaller, on up to two lines.
+/// The artist's name under the photo. Short names are big; longer ones step
+/// down and may take two lines. A name that still doesn't fit in two lines
+/// (beside Follow, or with large text) goes on one line and scrolls through
+/// once, then rests at its start, instead of being cut off with "…". Which way
+/// is worked out from the width before it is drawn, so the page never jumps.
 struct ArtistHeaderName: View {
     @Environment(\.palette) private var palette
     let name: String
+    /// The width the name has.
+    let width: CGFloat
 
     var body: some View {
-        let long = name.count > 16
-        Text(verbatim: name)
-            .font(.blaze(long ? 30 : 40, .bold, relativeTo: .largeTitle))
-            .foregroundStyle(palette.onSurface)
-            .lineLimit(2)
-            .lineSpacing(0)
+        let size: CGFloat = name.count > 16 ? 30 : 40
+        let font = Font.blaze(size, .bold, relativeTo: .largeTitle)
+        if Self.fitsInTwoLines(name, size: size, width: width) {
+            Text(verbatim: name)
+                .font(font)
+                .foregroundStyle(palette.onSurface)
+                .lineLimit(2)
+        } else {
+            ArtistNameMarquee(text: name, font: font, color: palette.onSurface)
+        }
+    }
+
+    static func fitsInTwoLines(_ name: String, size: CGFloat, width: CGFloat) -> Bool {
+        guard width > 0 else { return true }
+        let ui = UIFont.systemFont(ofSize: UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: size),
+                                   weight: .bold)
+        let needed = (name as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                                                     options: [.usesLineFragmentOrigin],
+                                                     attributes: [.font: ui], context: nil)
+        return ceil(needed.height) <= ceil(ui.lineHeight * 2) + 1
+    }
+}
+
+/// A long artist name goes by once, a moment after the page opens, fast enough
+/// to read (40 points a second), then rests at its start. The right edge fades
+/// so the resting name doesn't end on half a letter. With Reduce Motion on it
+/// stays still. Only a name too long for its space moves.
+struct ArtistNameMarquee: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let text: String
+    let font: Font
+    let color: Color
+
+    @State private var textWidth: CGFloat = 0
+    @State private var boxWidth: CGFloat = 0
+    @State private var offset: CGFloat = 0
+
+    private var overflows: Bool { boxWidth > 0 && textWidth > boxWidth + 0.5 }
+    /// The space before the name comes round again: a third of the box, as Android's marquee.
+    private var gap: CGFloat { max(boxWidth / 3, 24) }
+
+    var body: some View {
+        label
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                HStack(spacing: gap) {
+                    label
+                    if overflows { label }
+                }
+                .fixedSize()
+                .offset(x: offset)
+            }
+            .clipped()
+            .mask { fade }
+            .background {
+                GeometryReader { box in
+                    Color.clear
+                        .onAppear { boxWidth = box.size.width }
+                        .onChange(of: box.size.width) { _, now in boxWidth = now }
+                }
+            }
+            .background {
+                label
+                    .fixedSize()
+                    .hidden()
+                    .background {
+                        GeometryReader { measured in
+                            Color.clear
+                                .onAppear { textWidth = measured.size.width }
+                                .onChange(of: measured.size.width) { _, now in textWidth = now }
+                        }
+                    }
+            }
+            .task(id: "\(text)|\(overflows)") { await scrollOnce() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: text))
+    }
+
+    private var label: some View {
+        Text(verbatim: text)
+            .font(font)
+            .foregroundStyle(color)
+            .lineLimit(1)
+    }
+
+    @ViewBuilder private var fade: some View {
+        if overflows {
+            LinearGradient(stops: [.init(color: .black, location: 0),
+                                   .init(color: .black, location: max(0, 1 - 24 / boxWidth)),
+                                   .init(color: .clear, location: 1)],
+                           startPoint: .leading, endPoint: .trailing)
+        } else {
+            Color.black
+        }
+    }
+
+    private func scrollOnce() async {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { offset = 0 }
+        guard overflows, !reduceMotion else { return }
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        guard !Task.isCancelled else { return }
+        let distance = textWidth + gap
+        let seconds = Double(distance / 40)
+        withAnimation(.linear(duration: seconds)) { offset = -distance }
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        guard !Task.isCancelled else { return }
+        // The copy behind it now sits exactly where the name began: swap back unseen.
+        withTransaction(still) { offset = 0 }
     }
 }
 
@@ -970,10 +1085,8 @@ struct ArtistTopBar: View {
                 VStack(spacing: 0) {
                     HStack(spacing: 4) {
                         barButton("chevron.left", "Back", action: onBack)
-                        Text(verbatim: name)
-                            .font(.blaze(22, .bold))
-                            .foregroundStyle(palette.onSurface)
-                            .lineLimit(1)
+                        // A name too long for the bar scrolls through once, then rests at its start.
+                        ArtistNameMarquee(text: name, font: .blaze(22, .bold), color: palette.onSurface)
                             .padding(.horizontal, 4)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let onPlay {
