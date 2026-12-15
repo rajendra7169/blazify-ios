@@ -2270,9 +2270,11 @@ enum YouTube {
             else { continue }
             return name.trimmingCharacters(in: .whitespaces)
         }
+        // Never a length or "Played", which a signed-in video row can start with:
+        // an artist's See all list read those as the artist (ArtistNames.swift).
         for run in runs {
             let t = (run["text"] as? String ?? "").trimmingCharacters(in: .whitespaces)
-            if !t.isEmpty && t != "•" { return t }
+            if !t.isEmpty && t != "•" && !ArtistNames.isRowLabel(t) { return t }
         }
         return ""
     }
