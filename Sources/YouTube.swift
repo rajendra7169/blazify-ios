@@ -1423,7 +1423,7 @@ enum YouTube {
 
         var out: [Track] = []
         var seen = Set<String>()
-        collectTracks(json, into: &out, seen: &seen)
+        collectTracks(json, into: &out, seen: &seen, keepVideos: true)
         // The service sends a playlist 100 songs at a time: each page ends with the key to the
         // next, until the last. Pages are followed to the end (up to 5,000 songs).
         var next = playlistNext(json)
@@ -1434,7 +1434,7 @@ enum YouTube {
                                         userAgent: webUA, visitor: visitor, body: page, login: true)
             else { break }
             let before = out.count
-            collectTracks(more, into: &out, seen: &seen)
+            collectTracks(more, into: &out, seen: &seen, keepVideos: true)
             next = playlistNext(more)
             pages += 1
             if out.count == before && next == nil { break }
@@ -1503,7 +1503,12 @@ enum YouTube {
         return false
     }
 
-    private static func collectTracks(_ node: Any, into out: inout [Track], seen: inout Set<String>) {
+    /// `keepVideos`: a list the listener opens to see all of it (a playlist,
+    /// their Liked songs) keeps its music videos with Hide video songs on. That
+    /// setting is for search results and radio: a playlist of music videos said
+    /// it had 14 songs and showed none. Hide explicit applies everywhere.
+    private static func collectTracks(_ node: Any, into out: inout [Track], seen: inout Set<String>,
+                                      keepVideos: Bool = false) {
         if let dict = node as? [String: Any] {
             if let r = dict["musicResponsiveListItemRenderer"] as? [String: Any] {
                 let itemData = r["playlistItemData"] as? [String: Any]
@@ -1526,13 +1531,15 @@ enum YouTube {
                                       setVideoId: itemData?["playlistSetVideoId"] as? String)
                     // Every song list in the app is built here, so the Content
                     // filters only need applying at this one point.
-                    if ContentPrefs.allows(track) { out.append(track) }
+                    if keepVideos ? ContentPrefs.allowsExceptVideo(track) : ContentPrefs.allows(track) {
+                        out.append(track)
+                    }
                 }
                 return
             }
-            for (_, v) in dict { collectTracks(v, into: &out, seen: &seen) }
+            for (_, v) in dict { collectTracks(v, into: &out, seen: &seen, keepVideos: keepVideos) }
         } else if let arr = node as? [Any] {
-            for v in arr { collectTracks(v, into: &out, seen: &seen) }
+            for v in arr { collectTracks(v, into: &out, seen: &seen, keepVideos: keepVideos) }
         }
     }
 
@@ -1777,7 +1784,7 @@ enum YouTube {
         else { return [] }
         var out: [Track] = []
         var seen = Set<String>()
-        collectTracks(json, into: &out, seen: &seen)
+        collectTracks(json, into: &out, seen: &seen, keepVideos: true)
         return out
     }
 
