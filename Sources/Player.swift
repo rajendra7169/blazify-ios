@@ -279,12 +279,20 @@ final class Player: ObservableObject {
         let tracks: [Track]
         let index: Int
         let position: Double
+        /// The radio filling the queue and where it had got to, so after a
+        /// restart it goes on paging that radio. Optional: older saves lack them.
+        var radioSeed: Track?
+        var radioContinuation: String?
+        var radioTapped: Track?
+        var radioSeedsUsed: [String]?
     }
 
     /// Settings → Player → Remember the queue.
     private func saveQueue() {
         guard PlaybackPrefs.shared.persistentQueue else { return }
-        let saved = SavedQueue(tracks: queue, index: index, position: currentTime)
+        let saved = SavedQueue(tracks: queue, index: index, position: currentTime,
+                               radioSeed: radioSeed, radioContinuation: radioContinuation,
+                               radioTapped: radioTapped, radioSeedsUsed: Array(radioSeedsUsed))
         if let data = try? JSONEncoder().encode(saved) {
             UserDefaults.standard.set(data, forKey: "savedQueue")
         }
@@ -300,9 +308,16 @@ final class Player: ObservableObject {
         queue = saved.tracks
         originalQueue = saved.tracks
         index = min(max(saved.index, 0), saved.tracks.count - 1)
-        // The radio's place is not saved; the song the queue began with is the
-        // one a song's radio queue was started from, so it seeds the next.
-        resetRadio(tapped: saved.tracks.first)
+        // The radio goes on where it was: its next page, and when it runs out a
+        // radio of the song the queue was started from. A save from before
+        // these were kept falls back on the queue's first song, which is the
+        // one a song's radio queue was started from.
+        resetRadio(tapped: saved.radioTapped ?? saved.tracks.first)
+        if let seed = saved.radioSeed {
+            radioSeed = seed
+            radioContinuation = saved.radioContinuation
+        }
+        radioSeedsUsed = Set(saved.radioSeedsUsed ?? [])
         resumePosition = saved.position
         resumeVideoId = saved.tracks[index].videoId
         // Fill the transport in now so the slider and times aren't blank before
