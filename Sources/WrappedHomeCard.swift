@@ -112,7 +112,8 @@ struct WrappedHomeCard: View {
     @Environment(\.palette) private var appPalette
     @State private var size: CGSize = .zero
     @State private var wall: UIImage?
-    @State private var drifting = false
+    /// Where the wall is in its drift, −1…1; it rests at 0.
+    @State private var drift: CGFloat = 0
 
     var body: some View {
         let palette = WrappedPalette.of(dark: appPalette.dark)
@@ -122,18 +123,16 @@ struct WrappedHomeCard: View {
         ZStack(alignment: .bottomLeading) {
             container
             if let wall {
-                // The wall drifts slowly along its columns. Only the finished picture moves:
-                // nothing is drawn again and the card's body is not run per frame.
-                let shift: CGFloat = drifting ? WrappedWall.drift : -WrappedWall.drift
+                // The wall drifts slowly along its columns, once each time the card comes
+                // into view, and then rests. Only the finished picture moves: nothing is
+                // drawn again and the card's body is not run per frame. It used to swing
+                // for ever, which kept Home drawing every frame for as long as it was open.
+                let shift: CGFloat = drift * WrappedWall.drift
                 Color.clear
                     .overlay(alignment: .topLeading) {
                         Image(uiImage: wall)
                             .offset(x: -WrappedWall.margin + shift * WrappedWall.driftX,
                                     y: -WrappedWall.margin + shift * WrappedWall.driftY)
-                            .animation(drifting
-                                       ? .easeInOut(duration: WrappedWall.driftPeriod).repeatForever(autoreverses: true)
-                                       : nil,
-                                       value: drifting)
                     }
                     .allowsHitTesting(false)
                     .transition(.opacity.animation(.easeInOut(duration: 0.4)))
@@ -251,14 +250,24 @@ struct WrappedHomeCard: View {
         .onTapGesture(perform: onOpen)
         .padding(16)
         .task(id: wallKey) { await drawWall() }
-        .onAppear {
-            // Still on low-end phones, in Low Power Mode and with Reduce Motion on.
-            if !WrappedMotion.calm() { drifting = true }
+        .task(id: wall != nil) {
+            // Still on low-end phones, in Low Power Mode and with Reduce Motion on;
+            // and only once there is a wall to move.
+            guard wall != nil, !WrappedMotion.calm() else { return }
+            // −1 to 1, then back to the middle where it rests. Leaving the screen
+            // cancels this, and the wall is put back to rest at once.
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { drift = -1 }
+            withAnimation(.easeInOut(duration: WrappedWall.driftPeriod)) { drift = 1 }
+            try? await Task.sleep(nanoseconds: UInt64(WrappedWall.driftPeriod * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: WrappedWall.driftPeriod / 2)) { drift = 0 }
         }
         .onDisappear {
             var still = Transaction()
             still.disablesAnimations = true
-            withTransaction(still) { drifting = false }
+            withTransaction(still) { drift = 0 }
         }
     }
 
