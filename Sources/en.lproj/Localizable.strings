@@ -828,3 +828,7 @@
 "Videos with no ads, offline and in a popup" = "Videos with no ads, offline and in a popup";
 "Control your wireless earbuds" = "Control your wireless earbuds";
 "Fitness, food and workouts with AI" = "Fitness, food and workouts with AI";
+
+/* Song counts on library cards, the queue and Stats */
+"1 song" = "1 song";
+"%lld songs" = "%lld songs";

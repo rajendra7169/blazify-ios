@@ -52,7 +52,7 @@ struct FavoritesView: View {
                                         Text("Liked songs")
                                             .font(.blaze(16, .semibold))
                                             .foregroundStyle(palette.onSurface)
-                                        Text("\(likedAll.count) songs")
+                                        Text(verbatim: songCountText(likedAll.count))
                                             .font(.blaze(13))
                                             .foregroundStyle(palette.onSurfaceVariant)
                                     }

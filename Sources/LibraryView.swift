@@ -28,7 +28,7 @@ struct LibraryView: View {
                 VStack(spacing: 0) {
                     header
 
-                    banner(title: "Liked", subtitle: "\(likedTracks.count) songs",
+                    banner(title: "Liked", subtitle: songCountText(likedTracks.count),
                            thumbs: art(likedTracks),
                            seed: Color(hex: 0xB71C5A), icon: "heart.fill",
                            route: .tracks("Liked", likedTracks))
@@ -156,7 +156,7 @@ struct LibraryView: View {
         guard !local.tracks.isEmpty else { return String(localized: "Add your own music") }
         let mb = Double(local.sizeBytes) / 1_048_576
         let count = local.tracks.count
-        let songs = count == 1 ? String(localized: "1 song") : String(localized: "\(count) songs")
+        let songs = songCountText(count)
         return mb < 1 ? songs : songs + String(format: " · %.0f MB", mb)
     }
 
@@ -299,4 +299,9 @@ enum SongCategories {
             SongListFilter($0.title, PlayHistory.mostPlayed($0, limit: PlayHistory.topSize))
         }
     }
+}
+
+/// "1 song", "2 songs": a plain word after the number said "1 songs".
+func songCountText(_ count: Int) -> String {
+    count == 1 ? String(localized: "1 song") : String(localized: "\(count) songs")
 }

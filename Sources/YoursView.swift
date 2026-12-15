@@ -194,7 +194,7 @@ struct YoursView: View {
     private var playlistCards: [(title: String, subtitle: String, thumb: String?, item: HomeItem?)] {
         var out: [(String, String, String?, HomeItem?)] = []
         if !player.favoriteTracks.isEmpty {
-            out.append(("Favorites", "\(player.favoriteTracks.count) songs",
+            out.append(("Favorites", songCountText(player.favoriteTracks.count),
                         player.favoriteTracks.first?.thumbnail, nil))
         }
         for p in accountPlaylists { out.append((p.title, p.subtitle, p.thumbnail, p)) }

@@ -27,7 +27,7 @@ struct StatsView: View {
                 }
 
                 if !songs.isEmpty {
-                    BlazeSectionHeader(title: "\(songs.count) songs") {
+                    BlazeSectionHeader(title: songCountText(songs.count)) {
                         route = .tracks("Most played", songs)
                     }
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, track in

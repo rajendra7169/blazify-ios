@@ -828,3 +828,7 @@
 "Videos with no ads, offline and in a popup" = "बिना विज्ञापन वीडियो, ऑफ़लाइन और पॉपअप में";
 "Control your wireless earbuds" = "अपने वायरलेस ईयरबड्स चलाएँ";
 "Fitness, food and workouts with AI" = "AI के साथ फ़िटनेस, खाना और वर्कआउट";
+
+/* Song counts on library cards, the queue and Stats */
+"1 song" = "1 गाना";
+"%lld songs" = "%lld गाने";

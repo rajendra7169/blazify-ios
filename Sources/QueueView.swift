@@ -19,7 +19,7 @@ struct QueueView: View {
     /// "50 songs · 2:46:33", as the Android queue heads itself.
     private var summary: String {
         let count = player.queue.count
-        let songs = count == 1 ? String(localized: "1 song") : String(localized: "\(count) songs")
+        let songs = songCountText(count)
         let total = player.queue.reduce(0) { $0 + max($1.duration, 0) }
         guard total > 0 else { return songs }
         return songs + " · " + timeString(total)
