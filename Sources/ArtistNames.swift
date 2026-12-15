@@ -22,6 +22,42 @@ enum ArtistNames {
         regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
+    /// One piece of a card's second line, and whether it links to a channel.
+    struct Run {
+        let text: String
+        let isChannel: Bool
+    }
+
+    /// The seconds in a length spelled out ("4 min 53 sec", "1 hr 2 min"), or
+    /// nil for anything else.
+    static func spelledLengthSeconds(_ text: String) -> Int? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard matches(spelledLength, trimmed) else { return nil }
+        let part = try! NSRegularExpression(pattern: #"(\d+)\s*([a-z]+)"#, options: [.caseInsensitive])
+        var total = 0
+        for match in part.matches(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) {
+            guard let number = Range(match.range(at: 1), in: trimmed).flatMap({ Int(trimmed[$0]) }),
+                  let unit = Range(match.range(at: 2), in: trimmed).map({ trimmed[$0].lowercased() }),
+                  let first = unit.first else { continue }
+            total += number * (first == "h" ? 3600 : first == "m" ? 60 : 1)
+        }
+        return total
+    }
+
+    /// Who a card's second line names, signed in, where YouTube can put
+    /// "Played" or the length first ("Played • Arijit Singh", "4 min 53 sec •
+    /// Ankit Tiwari"): the first name linking to a channel, else the first piece
+    /// that is neither a separator nor one of those words.
+    static func cardMaker(_ runs: [Run]) -> String? {
+        if let linked = runs.first(where: \.isChannel) {
+            let name = linked.text.trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty { return name }
+        }
+        return runs.lazy
+            .map { $0.text.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && $0 != "•" && !isRowLabel($0) }
+    }
+
     /// A length spelled out, "Played", or a count of plays or views: never an
     /// artist. "50 Cent" and "5 Seconds of Summer" are.
     static func isRowLabel(_ name: String) -> Bool {

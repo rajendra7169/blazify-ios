@@ -1237,7 +1237,9 @@ enum YouTube {
                     }
                 } else if let shelf = section["musicCarouselShelfRenderer"] as? [String: Any] {
                     let head = (shelf["header"] as? [String: Any])?["musicCarouselShelfBasicHeaderRenderer"] as? [String: Any]
-                    let cards = (shelf["contents"] as? [[String: Any]] ?? []).compactMap(parseHomeItem)
+                    let cards = (shelf["contents"] as? [[String: Any]] ?? []).compactMap { raw in
+                        artistVideoCard(raw, pageName: name) ?? parseHomeItem(raw)
+                    }
                     let button = (head?["moreContentButton"] as? [String: Any])?["buttonRenderer"] as? [String: Any]
                     let more = (button?["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any]
                     if !cards.isEmpty {
@@ -1276,6 +1278,35 @@ enum YouTube {
                           about: about,
                           shufflePlaylistId: headerMix("playButton"),
                           radioPlaylistId: headerMix("startRadioButton"))
+    }
+
+    /// A music video on an artist's page, with who made it and its length.
+    ///
+    /// Signed in, YouTube sends an artist's Videos row as episode cards: they
+    /// open an episode page and play from the button on the picture, and their
+    /// line reads "Played • Arijit Singh" or "4 min 53 sec • Ankit Tiwari", so
+    /// the first piece is not who made it. The maker is the name linking to a
+    /// channel (ArtistNames.cardMaker), else the page's own artist. Nil for any
+    /// card that is not a video.
+    private static func artistVideoCard(_ raw: [String: Any], pageName: String) -> HomeItem? {
+        guard let r = raw["musicTwoRowItemRenderer"] as? [String: Any] else { return nil }
+        let nav = r["navigationEndpoint"] as? [String: Any]
+        let watched = (nav?["watchEndpoint"] as? [String: Any])?["videoId"] as? String
+        let browse = nav?["browseEndpoint"] as? [String: Any]
+        let isEpisode = (browse?["browseId"] as? String)?.hasPrefix("MPED") == true
+            || deepString(browse as Any, key: "pageType") == "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE"
+        guard let videoId = watched ?? (isEpisode ? overlayVideoId(r["thumbnailOverlay"]) : nil),
+              !videoId.isEmpty else { return nil }
+        let title = runsFirst(r["title"])
+        guard !title.isEmpty else { return nil }
+        let runs = ((r["subtitle"] as? [String: Any])?["runs"] as? [[String: Any]] ?? []).map { run in
+            let id = ((run["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any])?["browseId"] as? String
+            return ArtistNames.Run(text: run["text"] as? String ?? "", isChannel: id?.hasPrefix("UC") == true)
+        }
+        let seconds = runs.lazy.compactMap { ArtistNames.spelledLengthSeconds($0.text) }.first ?? 0
+        return HomeItem(title: title, subtitle: ArtistNames.cardMaker(runs) ?? pageName,
+                        thumbnail: musicThumb(r["thumbnailRenderer"]), videoId: videoId,
+                        browseId: nil, isCircular: false, duration: Double(seconds))
     }
 
     // MARK: - Moods & genres
