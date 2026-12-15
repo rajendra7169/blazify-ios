@@ -48,10 +48,10 @@ struct ArtistPageView: View {
     @State private var you: YouAndArtist?
     @State private var discographyTab = 0
 
-    // Where the page is scrolled to, read only when it crosses a line.
-    @State private var collapsed = false
-    @State private var passed: Set<String> = []
-    @State private var atEnd = false
+    /// Where the page is scrolled to. Held here but not watched here: only the
+    /// pinned bar and the chips watch it, so a line crossed while scrolling
+    /// redraws them and not the whole page.
+    @State private var scroll = ArtistScrollState()
 
     @State private var openAlbum: HomeItem?
     @State private var openArtist: ArtistRoute?
@@ -70,7 +70,8 @@ struct ArtistPageView: View {
     var body: some View {
         GeometryReader { outer in
             let statusTop = outer.safeAreaInsets.top
-            let width = outer.size.width
+            // A readable column on tablets and in landscape, centred.
+            let width = min(outer.size.width, ArtistMetrics.maxWidth)
             ScrollViewReader { proxy in
                 ZStack(alignment: .top) {
                     ScrollView {
@@ -86,8 +87,10 @@ struct ArtistPageView: View {
                     .coordinateSpace(name: Self.space)
                     .ignoresSafeArea(.container, edges: .top)
 
-                    topBar(statusTop: statusTop, proxy: proxy)
+                    topBar(proxy: proxy)
                 }
+                .frame(width: width)
+                .frame(maxWidth: .infinity)
             }
         }
         .background(palette.scaffold.ignoresSafeArea())
@@ -121,13 +124,11 @@ struct ArtistPageView: View {
     private func load() async {
         let fetched = await YouTube.artist(browseId: browseId)
         await MainActor.run {
+            // The page waits the moment it takes to read the history, so the You
+            // card is there from the start instead of pushing everything down.
+            you = fetched.flatMap { ArtistListening.you(ids: ids(of: $0), name: $0.name) }
             page = fetched
             loading = false
-        }
-        guard let fetched else { return }
-        let found = ArtistListening.you(ids: ids(of: fetched), name: fetched.name)
-        await MainActor.run {
-            withAnimation(.easeInOut(duration: 0.2)) { you = found }
         }
     }
 
@@ -222,12 +223,6 @@ struct ArtistPageView: View {
         return out
     }
 
-    private var activeChip: String? {
-        let list = chips
-        if atEnd { return list.last?.id }
-        return list.last { passed.contains($0.id) }?.id ?? list.first?.id
-    }
-
     private var link: String { "https://music.youtube.com/channel/\(browseId)" }
 
     // MARK: The page
@@ -244,7 +239,7 @@ struct ArtistPageView: View {
         VStack(alignment: .leading, spacing: 0) {
             header(page, heroHeight: heroHeight, hasHero: hasHero, nameTop: nameTop)
                 .background(ScrollMark(space: Self.space) { $0.minY <= -collapseAt } onChange: { now in
-                    if collapsed != now { withAnimation(.easeInOut(duration: 0.15)) { collapsed = now } }
+                    if scroll.collapsed != now { withAnimation(.easeInOut(duration: 0.15)) { scroll.collapsed = now } }
                 })
 
             if let you {
@@ -262,7 +257,7 @@ struct ArtistPageView: View {
                     .padding(.top, 16)
             }
             if list.count >= 2 {
-                ArtistSectionChips(chips: list, selected: collapsed ? activeChip : list.first?.id) { chip in
+                ArtistPageChips(scroll: scroll, chips: list) { chip in
                     jump(to: chip, proxy: proxy)
                 }
                 .padding(.top, 10)
@@ -287,7 +282,7 @@ struct ArtistPageView: View {
                 .padding(.top, 14)
                 .padding(.bottom, 16)
                 .background(ScrollMark(space: Self.space) { $0.maxY <= height } onChange: { now in
-                    if atEnd != now { atEnd = now }
+                    if scroll.atEnd != now { scroll.atEnd = now }
                 })
         }
         .playerBottomPadding()
@@ -300,7 +295,7 @@ struct ArtistPageView: View {
             .frame(height: pinnedHeight)
             .id("anchor_" + id)
             .background(ScrollMark(space: Self.space) { $0.minY <= 1 } onChange: { now in
-                if now { passed.insert(id) } else { passed.remove(id) }
+                if now { scroll.passed.insert(id) } else { scroll.passed.remove(id) }
             })
             .padding(.top, -pinnedHeight)
             .allowsHitTesting(false)
@@ -375,72 +370,15 @@ struct ArtistPageView: View {
 
     // MARK: Top bar
 
-    @ViewBuilder
-    private func topBar(statusTop: CGFloat, proxy: ScrollViewProxy) -> some View {
+    private func topBar(proxy: ScrollViewProxy) -> some View {
         let name = page?.name ?? ""
-        ZStack(alignment: .top) {
-            if collapsed {
-                VStack(spacing: 0) {
-                    HStack(spacing: 4) {
-                        barButton("chevron.left", "Back") { dismiss() }
-                        Text(verbatim: name)
-                            .font(.blaze(22, .bold))
-                            .foregroundStyle(palette.onSurface)
-                            .lineLimit(1)
-                            .padding(.horizontal, 4)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if canPlayAll {
-                            Button { playAll() } label: {
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 17, weight: .bold))
-                                    .foregroundStyle(palette.onAccent)
-                                    .frame(width: 40, height: 40)
-                                    .background(Circle().fill(artistPlayGradient(palette)))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text("Play"))
-                            .padding(.trailing, 8)
-                        }
-                    }
-                    .frame(height: ArtistMetrics.bar)
-                    .padding(.horizontal, 4)
-                    if chips.count >= 2 {
-                        ArtistSectionChips(chips: chips, selected: activeChip) { chip in
-                            jump(to: chip, proxy: proxy)
-                        }
-                    }
-                    Rectangle().fill(palette.onSurface.opacity(0.10)).frame(height: 0.5)
-                }
-                .background(palette.scaffold.ignoresSafeArea(edges: .top))
-                .transition(.opacity)
-            } else {
-                HStack(spacing: 8) {
-                    ArtistOverlayButton(icon: "chevron.left", label: "Back") { dismiss() }
-                    Spacer(minLength: 0)
-                    if page != nil {
-                        ArtistOverlayButton(icon: "magnifyingglass", label: "Search") { openSearch() }
-                    }
-                    if !name.isEmpty {
-                        ArtistOverlayButton(icon: "square.and.arrow.up", label: "Share") { shareCard() }
-                        ArtistOverlayButton(icon: "ellipsis", label: "More") { showMenu = true }
-                    }
-                }
-                .frame(height: ArtistMetrics.bar)
-                .padding(.horizontal, 10)
-                .transition(.opacity)
-            }
-        }
-    }
-
-    private func barButton(_ icon: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(palette.onSurface)
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(label))
+        return ArtistTopBar(scroll: scroll, name: name, chips: chips,
+                            onBack: { dismiss() },
+                            onSearch: page == nil ? nil : { openSearch() },
+                            onShare: name.isEmpty ? nil : { shareCard() },
+                            onMore: name.isEmpty ? nil : { showMenu = true },
+                            onPlay: canPlayAll ? { playAll() } : nil,
+                            onChip: { jump(to: $0, proxy: proxy) })
     }
 
     // MARK: Sections
@@ -982,5 +920,107 @@ struct ArtistVideoRow: View {
             }
             .padding(.horizontal, 16)
         }
+    }
+}
+
+/// Where the artist page is scrolled to: whether the photo has gone (the bar is
+/// pinned), which parts have reached the bar, and whether the end is in view.
+final class ArtistScrollState: ObservableObject {
+    @Published var collapsed = false
+    @Published var passed: Set<String> = []
+    @Published var atEnd = false
+
+    /// The chip of the part under the bar: the last one at the end of the page.
+    func active(in chips: [ArtistChip]) -> String? {
+        if atEnd { return chips.last?.id }
+        return chips.last { passed.contains($0.id) }?.id ?? chips.first?.id
+    }
+}
+
+/// The chip row in the page: the first chip lit until the bar is pinned, then the part on screen.
+struct ArtistPageChips: View {
+    @ObservedObject var scroll: ArtistScrollState
+    let chips: [ArtistChip]
+    let onTap: (ArtistChip) -> Void
+
+    var body: some View {
+        ArtistSectionChips(chips: chips, selected: scroll.collapsed ? scroll.active(in: chips) : chips.first?.id,
+                           onTap: onTap)
+    }
+}
+
+/// The bar at the top. Over the photo: back, and Search, Share and ⋮ as round
+/// buttons with their own scrim. Once the photo has scrolled away: a solid bar
+/// with the name and a small Play button, and the chips with the part on screen lit.
+struct ArtistTopBar: View {
+    @Environment(\.palette) private var palette
+    @ObservedObject var scroll: ArtistScrollState
+    let name: String
+    let chips: [ArtistChip]
+    let onBack: () -> Void
+    let onSearch: (() -> Void)?
+    let onShare: (() -> Void)?
+    let onMore: (() -> Void)?
+    let onPlay: (() -> Void)?
+    let onChip: (ArtistChip) -> Void
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if scroll.collapsed {
+                VStack(spacing: 0) {
+                    HStack(spacing: 4) {
+                        barButton("chevron.left", "Back", action: onBack)
+                        Text(verbatim: name)
+                            .font(.blaze(22, .bold))
+                            .foregroundStyle(palette.onSurface)
+                            .lineLimit(1)
+                            .padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let onPlay {
+                            Button(action: onPlay) {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 17, weight: .bold))
+                                    .foregroundStyle(palette.onAccent)
+                                    .frame(width: 40, height: 40)
+                                    .background(Circle().fill(artistPlayGradient(palette)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("Play"))
+                            .padding(.trailing, 8)
+                        }
+                    }
+                    .frame(height: ArtistMetrics.bar)
+                    .padding(.horizontal, 4)
+                    if chips.count >= 2 {
+                        ArtistSectionChips(chips: chips, selected: scroll.active(in: chips), onTap: onChip)
+                    }
+                    Rectangle().fill(palette.onSurface.opacity(0.10)).frame(height: 0.5)
+                }
+                .background(palette.scaffold.ignoresSafeArea(edges: .top))
+                .transition(.opacity)
+            } else {
+                HStack(spacing: 8) {
+                    ArtistOverlayButton(icon: "chevron.left", label: "Back", action: onBack)
+                    Spacer(minLength: 0)
+                    if let onSearch { ArtistOverlayButton(icon: "magnifyingglass", label: "Search", action: onSearch) }
+                    if let onShare { ArtistOverlayButton(icon: "square.and.arrow.up", label: "Share", action: onShare) }
+                    if let onMore { ArtistOverlayButton(icon: "ellipsis", label: "More", action: onMore) }
+                }
+                .frame(height: ArtistMetrics.bar)
+                .padding(.horizontal, 10)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private func barButton(_ icon: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(palette.onSurface)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
     }
 }

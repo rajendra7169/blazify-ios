@@ -14,6 +14,8 @@ enum ArtistMetrics {
     static let bar: CGFloat = 56
     /// The chips that jump to each part, in the page and in the pinned bar.
     static let chipRow: CGFloat = 52
+    /// The widest the page's column grows on tablets and in landscape; beyond it, it is centred.
+    static let maxWidth: CGFloat = 720
 }
 
 /// One of the chips that jump to a part of the page.
@@ -214,10 +216,18 @@ struct YouAndArtistCard: View {
         )
     }
 
+    /// The favourites button sits beside the song, or under it when the screen
+    /// (or the text size) leaves no room for both on one line.
     @ViewBuilder private func favouriteRow(_ top: Track) -> some View {
-        HStack(spacing: 8) {
-            song(top)
-            favouritesButton
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                song(top).frame(minWidth: 180)
+                favouritesButton.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                song(top)
+                favouritesButton
+            }
         }
     }
 
