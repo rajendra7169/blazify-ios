@@ -231,26 +231,31 @@ private let tapProcess: MTAudioProcessingTapProcessCallback = {
     let list = UnsafeMutableAudioBufferListPointer(bufferListInOut)
     let dsp = EqualizerDSP.shared
 
-    // AVPlayer hands us non-interleaved Float32, one buffer per channel.
-    var channelPointers: [UnsafeMutablePointer<Float>] = []
+    // AVPlayer hands us non-interleaved Float32, one buffer per channel. The
+    // channels are read straight from the list: an array of them made here was
+    // a new allocation for every piece of audio, dozens of times a second.
     var frames = 0
+    var first: UnsafeMutablePointer<Float>?
+    var second: UnsafeMutablePointer<Float>?
     for buffer in list {
         guard let data = buffer.mData else { continue }
+        frames = max(frames, Int(buffer.mDataByteSize) / MemoryLayout<Float>.size)
         let samples = data.assumingMemoryBound(to: Float.self)
-        let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
-        channelPointers.append(samples)
-        frames = max(frames, count)
+        if first == nil { first = samples } else if second == nil { second = samples }
     }
-    guard !channelPointers.isEmpty else { return }
+    guard let left = first else { return }
 
-    for (index, pointer) in channelPointers.enumerated() {
-        dsp.process(pointer, count: frames, channel: min(index, 1))
+    var index = 0
+    for buffer in list {
+        guard let data = buffer.mData else { continue }
+        dsp.process(data.assumingMemoryBound(to: Float.self), count: frames, channel: min(index, 1))
+        index += 1
     }
-    if channelPointers.count >= 2 {
-        dsp.widen(left: channelPointers[0], right: channelPointers[1], count: frames)
+    if let right = second {
+        dsp.widen(left: left, right: right, count: frames)
     }
     spatialize(tap: tap, list: list)
-    dsp.measure(channelPointers[0], count: frames)
+    dsp.measure(left, count: frames)
 }
 
 /// 3D sound, after the equaliser, so the sound placed round the head is the
