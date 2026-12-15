@@ -1621,9 +1621,10 @@ enum YouTube {
                 let title = runsJoined(shelf["title"])
                 var tracks: [Track] = []
                 // Deduping is per shelf, so the same song can legitimately show
-                // up under both Today and Yesterday.
+                // up under both Today and Yesterday. Music videos stay with Hide
+                // video songs on: this is the listener's own listening.
                 var shelfSeen = Set<String>()
-                collectTracks(shelf["contents"] as Any, into: &tracks, seen: &shelfSeen)
+                collectTracks(shelf["contents"] as Any, into: &tracks, seen: &shelfSeen, keepVideos: true)
                 if !title.isEmpty, !tracks.isEmpty, seen.insert(title).inserted {
                     out.append(HistorySection(title: title, tracks: tracks))
                 }
