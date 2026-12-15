@@ -151,6 +151,18 @@ enum PlayHistory {
         invalidate()
     }
 
+    /// A song's details put right (its artist), where the history keeps them.
+    static func update(_ track: Track) {
+        guard !track.videoId.isEmpty else { return }
+        var known = tracks
+        guard let at = known.firstIndex(where: { $0.videoId == track.videoId }) else { return }
+        known[at] = track
+        if let data = try? JSONEncoder().encode(known) {
+            UserDefaults.standard.set(data, forKey: tracksKey)
+        }
+        invalidate()
+    }
+
     // MARK: Reading
 
     static var events: [PlayEvent] {

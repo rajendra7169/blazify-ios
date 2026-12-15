@@ -949,6 +949,49 @@ final class Player: ObservableObject {
     /// Log the play so Trending, Stats and History all have something to read.
     private func countPlay(_ track: Track) {
         PlayHistory.record(track)
+        repairArtist(track)
+    }
+
+    /// Songs whose artist has been asked for once this run (`repairArtist`).
+    private var artistRepairsAsked: Set<String> = []
+
+    /// A song saved with a length or "Played" as its artist (signed in, an
+    /// artist page's video rows start with those, and older versions read them
+    /// as the artist) gets its real artists the next time it plays, asked once
+    /// from the song's own queue, and they are put right in the queue, Liked
+    /// and the history.
+    private func repairArtist(_ track: Track) {
+        let artist = track.artist.trimmingCharacters(in: .whitespaces)
+        guard !track.videoId.isEmpty, !LocalMusic.isLocal(track.videoId),
+              artist.isEmpty || ArtistNames.isRowLabel(artist),
+              artistRepairsAsked.insert(track.videoId).inserted else { return }
+        let id = track.videoId
+        Task { @MainActor in
+            guard let real = await YouTube.radioPage(playlistId: "RDAMVM" + id, videoId: id).seed else { return }
+            let name = real.artist.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty, !ArtistNames.isRowLabel(name) else { return }
+            self.renameArtist(of: id, to: name, artistId: real.artistId)
+        }
+    }
+
+    private func renameArtist(of id: String, to artist: String, artistId: String?) {
+        func fixed(_ t: Track) -> Track {
+            guard t.videoId == id else { return t }
+            return Track(videoId: t.videoId, title: t.title, artist: artist, thumbnail: t.thumbnail,
+                         duration: t.duration, artistId: artistId ?? t.artistId, explicit: t.explicit,
+                         video: t.video, videoType: t.videoType, setVideoId: t.setVideoId)
+        }
+        queue = queue.map(fixed)
+        originalQueue = originalQueue.map(fixed)
+        if favoriteTracks.contains(where: { $0.videoId == id }) {
+            favoriteTracks = favoriteTracks.map(fixed)
+            saveFavorites()
+        }
+        if let kept = PlayHistory.tracks.first(where: { $0.videoId == id }) {
+            PlayHistory.update(fixed(kept))
+        }
+        saveQueue()
+        updateNowPlaying()
     }
 
     /// Jump to a specific queue position (from the Queue screen).
