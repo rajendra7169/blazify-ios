@@ -986,8 +986,9 @@ struct ArtistTopBar: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text("Play"))
-                            .padding(.trailing, 8)
+                            .padding(.trailing, onMore == nil ? 8 : 0)
                         }
+                        if let onMore { barButton("ellipsis", "More", action: onMore) }
                     }
                     .frame(height: ArtistMetrics.bar)
                     .padding(.horizontal, 4)
